@@ -1,0 +1,378 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>麻雀 点数計算 — 翻・符カリキュレーター</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 60 82'%3E%3Crect x='2' y='2' width='56' height='78' rx='8' fill='%23fffdf8' stroke='%23b8aa90' stroke-width='3'/%3E%3Ctext x='30' y='56' text-anchor='middle' font-size='44' font-weight='900' fill='%23c21e1e'%3E%E4%B8%AD%3C/text%3E%3C/svg%3E">
+  <meta name="description" content="写真撮影・画像アップロードまたは牌入力で、日本式リーチ麻雀の翻・符・役・点数を即座に計算。親/子・ツモ/ロン・ドラ・裏ドラ・赤ドラ・鳴き対応。">
+  <style>
+    :root {
+      --background: #f5f3ef;
+      --card: #ffffff;
+      --border: #d9d4cb;
+      --foreground: #1b2220;
+      --muted-foreground: #5c6662;
+      --primary: #146348;
+      --primary-foreground: #ffffff;
+      --secondary: #eae6de;
+      --secondary-foreground: #1b2220;
+      --success: #0f7646;
+      --warning: #b45309;
+      --error: #b91c1c;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --background: #121716;
+        --card: #1a211f;
+        --border: #2d3834;
+        --foreground: #edf2f0;
+        --muted-foreground: #9aa7a2;
+        --primary: #2eb082;
+        --primary-foreground: #062118;
+        --secondary: #242e2b;
+        --secondary-foreground: #edf2f0;
+        --success: #34d399;
+        --warning: #fbbf24;
+        --error: #f87171;
+      }
+    }
+  </style>
+  <link rel="stylesheet" href="./src/styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <header class="app-header">
+      <div class="brand-group">
+        <div id="brand-emblem" class="brand-emblem" aria-hidden="true"></div>
+        <div>
+          <h1 class="app-title">麻雀 点数計算</h1>
+          <p class="app-subtitle">写真読み取り・牌入力対応（翻・符・親/子・ドラ・裏ドラ）</p>
+        </div>
+      </div>
+      <div class="header-actions">
+        <button type="button" id="btn-open-settings" class="btn">ルール設定</button>
+        <button type="button" id="btn-reset-all" class="btn btn-danger">クリア</button>
+      </div>
+    </header>
+
+    <nav class="preset-bar" id="preset-bar" aria-label="例題ハンド"></nav>
+
+    <main class="stack-col">
+      <!-- 手牌トレイ -->
+      <section class="hand-tray" aria-label="現在の手牌">
+        <div class="hand-tray-head">
+          <div class="hand-tray-title">
+            <span>手牌</span>
+            <span id="tray-count-badge" class="tray-count-badge">0 / 14枚</span>
+          </div>
+          <div class="tray-actions">
+            <button type="button" id="btn-sort-hand" class="tray-btn">理牌</button>
+            <button type="button" id="btn-toggle-remove" class="tray-btn" aria-pressed="false">削除モード</button>
+            <button type="button" id="btn-undo-tile" class="tray-btn">1枚戻す</button>
+          </div>
+        </div>
+        <div class="hand-tiles-scroll" role="region" aria-label="手牌一覧" tabindex="0">
+          <div id="hand-tray-content"></div>
+        </div>
+        <div class="tray-hint-bar">
+          <span id="tray-hint-text">牌をタップすると「アガリ牌」に指定できます</span>
+        </div>
+        <div id="tenpai-waits-bar" class="tenpai-waits" hidden></div>
+      </section>
+
+      <!-- メイン2カラム（コンテナクエリ対応） -->
+      <div class="workspace-wrap">
+        <div class="workspace-grid">
+          <!-- 左：入力 + 場の状況 -->
+          <div class="stack-col">
+            <section class="panel-card" aria-label="牌の入力方法">
+              <div class="tab-list" role="tablist" aria-label="入力方法の切替">
+                <button type="button" id="tab-manual" class="tab-btn" role="tab" aria-selected="true" aria-controls="panel-manual">牌入力</button>
+                <button type="button" id="tab-photo" class="tab-btn" role="tab" aria-selected="false" aria-controls="panel-photo" tabindex="-1">写真・カメラ読み取り</button>
+              </div>
+
+              <!-- Tab 1: 牌入力 -->
+              <div id="panel-manual" class="tab-panel" role="tabpanel" aria-labelledby="tab-manual">
+                <div class="target-pills" id="target-pills" role="group" aria-label="入力先の選択">
+                  <button type="button" class="target-pill" data-target="closed" aria-pressed="true">手牌</button>
+                  <button type="button" class="target-pill" data-target="chi" aria-pressed="false">チー</button>
+                  <button type="button" class="target-pill" data-target="pon" aria-pressed="false">ポン</button>
+                  <button type="button" class="target-pill" data-target="minkan" aria-pressed="false">明槓</button>
+                  <button type="button" class="target-pill" data-target="ankan" aria-pressed="false">暗槓</button>
+                  <button type="button" class="target-pill" data-target="dora" aria-pressed="false">ドラ表示牌</button>
+                  <button type="button" class="target-pill" data-target="ura" aria-pressed="false">裏ドラ表示牌</button>
+                </div>
+
+                <div id="meld-builder-banner" class="meld-builder-banner" hidden></div>
+
+                <div id="picker-suits" class="picker-suits"></div>
+                <p id="picker-notice" class="inline-feedback is-error" style="margin-top:0.4rem;" hidden></p>
+
+                <div class="mpsz-bar">
+                  <label class="mpsz-label" for="mpsz-input">テキスト一括入力（MPSZ記法 / 赤5は 0m・0p・0s）</label>
+                  <div class="mpsz-row">
+                    <input type="text" id="mpsz-input" class="mpsz-input" placeholder="例: 234m067p345s44p678s" autocomplete="off">
+                    <button type="button" id="btn-apply-mpsz" class="btn btn-primary">手牌に反映</button>
+                  </div>
+                  <p id="mpsz-feedback" class="inline-feedback" hidden></p>
+                </div>
+              </div>
+
+              <!-- Tab 2: 写真・カメラ読み取り -->
+              <div id="panel-photo" class="tab-panel" role="tabpanel" aria-labelledby="tab-photo" hidden>
+                <div class="scanner-controls">
+                  <div class="dropzone" id="dropzone">
+                    <div class="dropzone-actions">
+                      <button type="button" id="btn-select-photo" class="btn btn-primary">写真を選択 / カメラ撮影</button>
+                      <button type="button" id="btn-open-camera" class="btn">ライブカメラ起動</button>
+                    </div>
+                    <input type="file" id="photo-file-input" class="file-input-hidden" accept="image/*" capture="environment">
+                    <p style="margin:0;font-size:0.75rem;color:var(--muted-foreground);">
+                      画像をドラッグ＆ドロップ、またはスマホカメラで撮影。内蔵オフライン認識で動作します（ルール設定で Gemini Vision API 切替可）。
+                    </p>
+                  </div>
+
+                  <div class="sample-photo-row" id="sample-photo-row"></div>
+
+                  <div class="camera-box" id="camera-box" hidden>
+                    <video id="camera-video" class="camera-video" autoplay playsinline muted></video>
+                    <div style="display:flex;gap:0.45rem;justify-content:flex-end;">
+                      <button type="button" id="btn-close-camera" class="btn">閉じる</button>
+                      <button type="button" id="btn-capture-camera" class="btn btn-primary">この画面で撮影</button>
+                    </div>
+                  </div>
+
+                  <div class="scanner-toolbar">
+                    <label for="scan-target-select">反映先
+                      <select id="scan-target-select" class="scanner-select">
+                        <option value="hand">手牌（最大14枚）</option>
+                        <option value="dora">ドラ表示牌</option>
+                        <option value="ura">裏ドラ表示牌</option>
+                      </select>
+                    </label>
+                    <label for="scan-count-select">検出枚数
+                      <select id="scan-count-select" class="scanner-select">
+                        <option value="auto">自動</option>
+                        <option value="14">14枚</option>
+                        <option value="11">11枚</option>
+                        <option value="8">8枚</option>
+                        <option value="5">5枚</option>
+                        <option value="4">4枚</option>
+                        <option value="3">3枚</option>
+                        <option value="2">2枚</option>
+                        <option value="1">1枚</option>
+                      </select>
+                    </label>
+                    <button type="button" id="btn-rescan" class="btn btn-sm">再解析</button>
+                  </div>
+
+                  <p id="scan-status" class="inline-feedback" hidden></p>
+
+                  <div id="scan-preview-section" class="scan-preview-section" hidden>
+                    <div class="scan-preview-wrap">
+                      <canvas id="scan-preview-canvas" class="scan-preview-canvas"></canvas>
+                    </div>
+                    <div>
+                      <p style="margin:0 0 0.25rem;font-size:0.75rem;color:var(--muted-foreground);">認識確認ストリップ（誤認識があればタップして修正）</p>
+                      <div id="verify-strip" class="verify-strip" role="region" aria-label="検出牌の確認一覧" tabindex="0"></div>
+                    </div>
+                    <div id="verify-editor" class="verify-editor" hidden></div>
+                    <div style="display:flex;justify-content:flex-end;">
+                      <button type="button" id="btn-apply-scan" class="btn btn-primary">認識結果を反映</button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </section>
+
+            <!-- 場の状況・親/子・ドラ・裏ドラ -->
+            <section class="panel-card" aria-label="場の状況とドラ設定">
+              <h2 class="panel-heading">場の状況・ドラ・裏ドラ設定</h2>
+
+              <div class="cond-grid">
+                <fieldset class="cond-fieldset">
+                  <legend class="cond-legend">親子（親のありなし）</legend>
+                  <div class="segmented">
+                    <label class="choice-pill dealer-active"><input type="radio" name="is-dealer" value="dealer">親（東家）</label>
+                    <label class="choice-pill"><input type="radio" name="is-dealer" value="child" checked>子</label>
+                  </div>
+                </fieldset>
+
+                <fieldset class="cond-fieldset">
+                  <legend class="cond-legend">和了方法</legend>
+                  <div class="segmented">
+                    <label class="choice-pill"><input type="radio" name="win-type" value="ron" checked>ロン</label>
+                    <label class="choice-pill"><input type="radio" name="win-type" value="tsumo">ツモ</label>
+                  </div>
+                </fieldset>
+
+                <fieldset class="cond-fieldset">
+                  <legend class="cond-legend">場風</legend>
+                  <div class="segmented">
+                    <label class="choice-pill"><input type="radio" name="round-wind" value="27" checked>東</label>
+                    <label class="choice-pill"><input type="radio" name="round-wind" value="28">南</label>
+                    <label class="choice-pill"><input type="radio" name="round-wind" value="29">西</label>
+                    <label class="choice-pill"><input type="radio" name="round-wind" value="30">北</label>
+                  </div>
+                </fieldset>
+
+                <fieldset class="cond-fieldset">
+                  <legend class="cond-legend">自風（親子と連動）</legend>
+                  <div class="segmented">
+                    <label class="choice-pill"><input type="radio" name="seat-wind" value="27">東</label>
+                    <label class="choice-pill"><input type="radio" name="seat-wind" value="28" checked>南</label>
+                    <label class="choice-pill"><input type="radio" name="seat-wind" value="29">西</label>
+                    <label class="choice-pill"><input type="radio" name="seat-wind" value="30">北</label>
+                  </div>
+                </fieldset>
+              </div>
+
+              <!-- ドラ・裏ドラ・赤ドラ -->
+              <div class="dora-section">
+                <div class="dora-header">
+                  <span style="font-size:0.84rem;font-weight:700;">ドラ・裏ドラ・赤ドラ</span>
+                  <div class="segmented" role="radiogroup" aria-label="ドラ入力モード">
+                    <label class="choice-pill" style="padding:0.24rem 0.55rem;font-size:0.75rem;"><input type="radio" name="dora-mode" value="indicator" checked>表示牌で入力</label>
+                    <label class="choice-pill" style="padding:0.24rem 0.55rem;font-size:0.75rem;"><input type="radio" name="dora-mode" value="manual">枚数で直接入力</label>
+                  </div>
+                </div>
+
+                <div id="dora-indicator-panel" class="dora-slots-grid">
+                  <div class="dora-box">
+                    <div class="dora-box-head">
+                      <span>表ドラ表示牌</span>
+                      <button type="button" id="btn-add-dora-ind" class="btn btn-sm">+ 追加</button>
+                    </div>
+                    <div id="dora-ind-list" class="dora-chip-list"></div>
+                    <span style="font-size:0.72rem;color:var(--muted-foreground);">手牌の赤ドラ（自動集計）: <strong id="auto-red-count">0枚</strong></span>
+                  </div>
+                  <div class="dora-box">
+                    <div class="dora-box-head">
+                      <span>裏ドラ表示牌</span>
+                      <button type="button" id="btn-add-ura-ind" class="btn btn-sm">+ 追加</button>
+                    </div>
+                    <div id="ura-ind-list" class="dora-chip-list"></div>
+                    <div id="ura-ignored-note" class="dora-note" hidden>
+                      <span>裏ドラは立直時のみ有効</span>
+                      <button type="button" id="btn-enable-riichi-from-ura" class="btn btn-sm">立直をONにする</button>
+                    </div>
+                  </div>
+                </div>
+
+                <div id="dora-manual-panel" hidden>
+                  <div class="stepper-row">
+                    <div class="stepper-box">
+                      <span class="stepper-label">表ドラ</span>
+                      <div class="stepper-ctrl">
+                        <button type="button" class="stepper-btn" data-step-target="dora" data-step-delta="-1" aria-label="表ドラを減らす">-</button>
+                        <span id="val-manual-dora" class="stepper-val">0</span>
+                        <button type="button" class="stepper-btn" data-step-target="dora" data-step-delta="1" aria-label="表ドラを増やす">+</button>
+                      </div>
+                    </div>
+                    <div class="stepper-box">
+                      <span class="stepper-label">裏ドラ</span>
+                      <div class="stepper-ctrl">
+                        <button type="button" class="stepper-btn" data-step-target="ura" data-step-delta="-1" aria-label="裏ドラを減らす">-</button>
+                        <span id="val-manual-ura" class="stepper-val">0</span>
+                        <button type="button" class="stepper-btn" data-step-target="ura" data-step-delta="1" aria-label="裏ドラを増やす">+</button>
+                      </div>
+                    </div>
+                    <div class="stepper-box">
+                      <span class="stepper-label">赤ドラ</span>
+                      <div class="stepper-ctrl">
+                        <button type="button" class="stepper-btn" data-step-target="red" data-step-delta="-1" aria-label="赤ドラを減らす">-</button>
+                        <span id="val-manual-red" class="stepper-val">0</span>
+                        <button type="button" class="stepper-btn" data-step-target="red" data-step-delta="1" aria-label="赤ドラを増やす">+</button>
+                      </div>
+                    </div>
+                  </div>
+                  <div id="ura-manual-ignored-note" class="dora-note" style="margin-top:0.4rem;" hidden>
+                    <span>裏ドラは立直時のみ有効</span>
+                    <button type="button" id="btn-enable-riichi-from-manual" class="btn btn-sm">立直をONにする</button>
+                  </div>
+                </div>
+              </div>
+
+              <!-- 状況役・本場・供託 -->
+              <div class="flags-section">
+                <span style="font-size:0.8rem;font-weight:700;color:var(--muted-foreground);">状況役</span>
+                <div id="flags-grid" class="flags-grid"></div>
+                <div class="counters-row">
+                  <label class="counter-inline" for="input-honba">
+                    本場
+                    <input type="number" id="input-honba" min="0" max="99" value="0">
+                  </label>
+                  <label class="counter-inline" for="input-riichi-sticks">
+                    供託リーチ棒
+                    <input type="number" id="input-riichi-sticks" min="0" max="99" value="0">
+                  </label>
+                </div>
+              </div>
+            </section>
+          </div>
+
+          <!-- 右：計算結果 -->
+          <aside class="panel-card result-card" id="result-panel" aria-live="polite" aria-label="翻・符・点数計算結果"></aside>
+        </div>
+      </div>
+    </main>
+
+    <footer class="app-footer">
+      <span>日本式リーチ麻雀 標準ルール準拠（高点法・暗槓門前扱い・喰い平和特例対応）</span>
+      <span>写真は端末内ブラウザで処理され、外部送信されません（APIモード設定時を除く）</span>
+    </footer>
+  </div>
+
+  <!-- ルール設定ダイアログ -->
+  <dialog id="settings-dialog" class="app-dialog" closedby="any" aria-labelledby="settings-title">
+    <form method="dialog">
+      <div class="dialog-head">
+        <h2 id="settings-title">ルール設定・写真認識エンジン</h2>
+        <button type="button" id="btn-close-settings" class="btn btn-sm" aria-label="閉じる">閉じる</button>
+      </div>
+      <div class="dialog-body">
+        <label class="dialog-check">
+          <input type="checkbox" id="opt-kiriage">
+          <span><strong>切り上げ満貫</strong>（30符4翻・60符3翻を満貫扱いにする）</span>
+        </label>
+        <label class="dialog-check">
+          <input type="checkbox" id="opt-open-tanyao" checked>
+          <span><strong>喰いタンあり</strong>（鳴いた断幺九を認める）</span>
+        </label>
+        <label class="dialog-check">
+          <input type="checkbox" id="opt-double-yakuman" checked>
+          <span><strong>ダブル役満あり</strong>（四暗刻単騎・国士13面・大四喜・純正九蓮）</span>
+        </label>
+        <label class="dialog-check">
+          <input type="checkbox" id="opt-kazoe" checked>
+          <span><strong>数え役満あり</strong>（13翻以上を役満扱い）</span>
+        </label>
+        <div class="dialog-field">
+          <label for="opt-double-wind-fu"><strong>連風牌（東場東家など）の雀頭符</strong></label>
+          <select id="opt-double-wind-fu">
+            <option value="4">4符（標準）</option>
+            <option value="2">2符</option>
+          </select>
+        </div>
+
+        <hr style="border:none;border-top:1px solid var(--border);margin:0.2rem 0;">
+
+        <label class="dialog-check">
+          <input type="checkbox" id="opt-use-gemini">
+          <span><strong>Gemini Vision API モードを優先</strong>（実写の角度・照明変化に強い。未設定/失敗時は内蔵オフライン認識に自動フォールバック）</span>
+        </label>
+        <div class="dialog-field">
+          <label for="opt-gemini-key">Gemini APIキー（任意・現在のセッションのみ保存）</label>
+          <input type="password" id="opt-gemini-key" placeholder="AIza..." autocomplete="off">
+        </div>
+      </div>
+      <div class="dialog-foot">
+        <button type="button" id="btn-save-settings" class="btn btn-primary">設定を適用</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script type="module" src="./src/app.js"></script>
+</body>
+</html>
