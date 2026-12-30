@@ -799,6 +799,8 @@ p, li {
   display: block;
   width: 100%;
   height: auto;
+  cursor: crosshair;
+  touch-action: none;
 }
 
 .verify-strip {

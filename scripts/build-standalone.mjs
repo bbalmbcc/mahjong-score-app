@@ -17,6 +17,7 @@ const htmlSrc = readFileSync(join(rootDir, 'index.html'), 'utf8');
 const cssSrc = readFileSync(join(rootDir, 'src/styles.css'), 'utf8');
 const engineSrc = stripModuleSyntax(readFileSync(join(rootDir, 'src/mahjong-engine.js'), 'utf8'));
 const tileSvgSrc = stripModuleSyntax(readFileSync(join(rootDir, 'src/tile-svg.js'), 'utf8'));
+const physicalProtosSrc = stripModuleSyntax(readFileSync(join(rootDir, 'src/physical-prototypes.js'), 'utf8'));
 const scannerSrc = stripModuleSyntax(readFileSync(join(rootDir, 'src/photo-scanner.js'), 'utf8'));
 const appSrc = stripModuleSyntax(readFileSync(join(rootDir, 'src/app.js'), 'utf8'));
 
@@ -33,6 +34,9 @@ ${engineSrc}
 
 // ===== src/tile-svg.js =====
 ${tileSvgSrc}
+
+// ===== src/physical-prototypes.js =====
+${physicalProtosSrc}
 
 // ===== src/photo-scanner.js =====
 ${scannerSrc}

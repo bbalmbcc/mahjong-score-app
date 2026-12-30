@@ -169,6 +169,10 @@ const state = {
   scanResult: null,
   scanTarget: 'hand', // 'hand' | 'dora' | 'ura'
   scanExpectedCount: 'auto',
+  scanCropRect: null,
+  scanDragRect: null,
+  scanDragStart: null,
+  scanLastLabel: '',
   scanSelectedIndex: -1,
   scanStatusMsg: '',
   scanStatusKind: 'normal', // 'normal' | 'ok' | 'error'
@@ -213,6 +217,8 @@ function cacheElements() {
     'btn-close-camera',
     'scan-target-select',
     'scan-count-select',
+    'btn-rotate-photo',
+    'btn-reset-crop',
     'btn-rescan',
     'scan-status',
     'scan-preview-section',
@@ -998,11 +1004,16 @@ function redrawScannerCanvas() {
     state.scanSourceCanvas,
     state.scanResult,
     state.scanSelectedIndex,
-    accent
+    accent,
+    state.scanDragRect
   );
 }
 
 function renderScanner() {
+  if (els['btn-reset-crop']) {
+    els['btn-reset-crop'].hidden = !state.scanCropRect;
+  }
+
   const statusEl = els['scan-status'];
   if (state.scanStatusMsg) {
     statusEl.hidden = false;
@@ -1089,8 +1100,10 @@ function renderScanner() {
 
 async function runScanOnCanvas(sourceCanvas, label = '') {
   state.scanSourceCanvas = sourceCanvas;
+  state.scanLastLabel = label || state.scanLastLabel;
   state.scanSelectedIndex = -1;
   state.scanShowAllPicker = false;
+  state.scanDragRect = null;
 
   const base64 = sourceCanvas.toDataURL('image/jpeg', 0.9);
   if (state.useGeminiVision && state.geminiApiKey) {
@@ -1111,6 +1124,7 @@ async function runScanOnCanvas(sourceCanvas, label = '') {
           top3: [{ ...t, score: 0.99 }],
           confidence: 0.96,
         })),
+        meta: { rows: 1, aspectWarning: false },
         engine: 'gemini-vision',
       };
       state.scanStatusMsg = `Gemini Vision で ${apiTiles.length}枚 を認識しました（内容を確認して反映できます）`;
@@ -1125,13 +1139,37 @@ async function runScanOnCanvas(sourceCanvas, label = '') {
 
   const result = analyzeMahjongPhoto(sourceCanvas, {
     expectedCount: state.scanExpectedCount,
+    cropRect: state.scanCropRect,
   });
   state.scanResult = result;
   const lowCount = result.slots.filter((s) => s.confidence < 0.72).length;
+  const notes = [];
+  if (lowCount > 0) notes.push(`確信度低め ${lowCount}枚 → ストリップをタップして修正`);
+  if (state.scanTarget === 'hand' && result.slots.length > 14) {
+    notes.push('手牌反映時は先頭14枚を反映します。画像上をドラッグして手牌の範囲だけ囲むか、不要な枠を削除してください');
+  }
+  if (result.meta?.aspectWarning) {
+    notes.push('牌が横向きに写っている場合は「90°回転」を押してください');
+  }
   const prefix = state.useGeminiVision && state.geminiApiKey ? `${state.scanStatusMsg} ／ ` : '';
-  state.scanStatusMsg = `${prefix}${label ? `${label}から ` : ''}${result.slots.length}枚を検出しました${lowCount > 0 ? `（確信度低め ${lowCount}枚 → 下のストリップをタップして修正できます）` : '（下のストリップで確認・修正できます）'}`;
+  const rowNote = result.meta?.rows > 1 ? `（${result.meta.rows}段）` : '';
+  state.scanStatusMsg = `${prefix}${label ? `${label}から ` : ''}${result.slots.length}枚を検出しました${rowNote}${notes.length > 0 ? `（${notes.join('／')}）` : '（下のストリップで確認・修正できます）'}`;
   state.scanStatusKind = 'ok';
   renderScanner();
+}
+
+function rotateScanSource90() {
+  if (!state.scanSourceCanvas) return;
+  const src = state.scanSourceCanvas;
+  const rot = document.createElement('canvas');
+  rot.width = src.height;
+  rot.height = src.width;
+  const rctx = rot.getContext('2d');
+  rctx.translate(rot.width / 2, rot.height / 2);
+  rctx.rotate(Math.PI / 2);
+  rctx.drawImage(src, -src.width / 2, -src.height / 2);
+  state.scanCropRect = null;
+  runScanOnCanvas(rot, '90°回転');
 }
 
 function loadImageFile(file) {
@@ -1146,11 +1184,12 @@ function loadImageFile(file) {
     const img = new Image();
     img.onload = () => {
       const c = document.createElement('canvas');
-      const maxW = 1000;
-      const sc = img.width > maxW ? maxW / img.width : 1;
+      const maxDim = 1024;
+      const sc = Math.max(img.width, img.height) > maxDim ? maxDim / Math.max(img.width, img.height) : 1;
       c.width = Math.max(60, Math.round(img.width * sc));
       c.height = Math.max(60, Math.round(img.height * sc));
       c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      state.scanCropRect = null;
       runScanOnCanvas(c, file.name);
     };
     img.onerror = () => {
@@ -1452,6 +1491,7 @@ function bindEvents() {
     const canvas = generateSamplePhotoCanvas(presetId);
     const meta = SAMPLE_PHOTO_PRESETS.find((p) => p.id === presetId);
     state.scanTarget = 'hand';
+    state.scanCropRect = null;
     els['scan-target-select'].value = 'hand';
     runScanOnCanvas(canvas, meta?.label || 'サンプル写真');
   });
@@ -1465,9 +1505,63 @@ function bindEvents() {
     if (state.scanSourceCanvas) runScanOnCanvas(state.scanSourceCanvas, '再解析');
   });
 
+  els['btn-rotate-photo'].addEventListener('click', rotateScanSource90);
+
+  els['btn-reset-crop'].addEventListener('click', () => {
+    state.scanCropRect = null;
+    if (state.scanSourceCanvas) runScanOnCanvas(state.scanSourceCanvas, '範囲リセット');
+  });
+
   els['btn-rescan'].addEventListener('click', () => {
     if (state.scanSourceCanvas) runScanOnCanvas(state.scanSourceCanvas, '再解析');
   });
+
+  // Drag-to-crop on scan preview canvas
+  const scanCanvas = els['scan-preview-canvas'];
+  const getNormPoint = (evt) => {
+    const rect = scanCanvas.getBoundingClientRect();
+    if (!rect.width || !rect.height) return { x: 0, y: 0 };
+    return {
+      x: Math.max(0, Math.min(1, (evt.clientX - rect.left) / rect.width)),
+      y: Math.max(0, Math.min(1, (evt.clientY - rect.top) / rect.height)),
+    };
+  };
+  scanCanvas.addEventListener('pointerdown', (e) => {
+    if (!state.scanSourceCanvas || !state.scanResult) return;
+    scanCanvas.setPointerCapture(e.pointerId);
+    const pt = getNormPoint(e);
+    state.scanDragStart = pt;
+    state.scanDragRect = { x: pt.x, y: pt.y, w: 0, h: 0 };
+  });
+  scanCanvas.addEventListener('pointermove', (e) => {
+    if (!state.scanDragStart) return;
+    const pt = getNormPoint(e);
+    const x = Math.min(state.scanDragStart.x, pt.x);
+    const y = Math.min(state.scanDragStart.y, pt.y);
+    const w = Math.abs(pt.x - state.scanDragStart.x);
+    const h = Math.abs(pt.y - state.scanDragStart.y);
+    state.scanDragRect = { x, y, w, h };
+    redrawScannerCanvas();
+  });
+  const finishDrag = (e) => {
+    if (!state.scanDragStart) return;
+    const rect = state.scanDragRect;
+    state.scanDragStart = null;
+    state.scanDragRect = null;
+    try {
+      scanCanvas.releasePointerCapture(e.pointerId);
+    } catch {
+      // ignore
+    }
+    if (rect && rect.w > 0.04 && rect.h > 0.04) {
+      state.scanCropRect = rect;
+      runScanOnCanvas(state.scanSourceCanvas, '指定範囲');
+    } else {
+      redrawScannerCanvas();
+    }
+  };
+  scanCanvas.addEventListener('pointerup', finishDrag);
+  scanCanvas.addEventListener('pointercancel', finishDrag);
 
   els['verify-strip'].addEventListener('click', (e) => {
     const slotBtn = e.target.closest('button[data-scan-idx]');

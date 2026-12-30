@@ -2,7 +2,7 @@
 
 写真撮影・画像アップロード、または視覚的な牌入力から、日本式リーチ麻雀の**翻・符・役・点数**を即座に計算できる Web アプリです。
 
-- **公開ページ (GitHub Pages)**: https://bbalmbcc.github.io/mahjong-score-app/
+- **公開ページ (GitHub Pages)**: http://studyquest.me/mahjong-score-app/
 
 ## 主な機能
 
@@ -20,7 +20,7 @@
 - **牌入力 & 写真・カメラ読み取り**
   - 赤5を含む37種の視覚キーボード（残り枚数表示・1クリック副露追加）、MPSZ記法一括入力（例: `234m067p345s44p678s`）
   - ファイル選択／スマホカメラ撮影／ドラッグ＆ドロップ／ライブカメラ起動／テスト用サンプル写真3種
-  - 既定では端末内ブラウザの Canvas CV エンジンでオフライン解析（外部送信なし）
+  - 既定では端末内ブラウザのオフライン2D画像認識（連結成分検出・白余白シーム分割・物理牌＆デジタル牌の二重プロトタイプ分類・90°回転・ドラッグ範囲選択）で動作（外部送信なし）
   - 検出結果の確認ストリップで元画像の切り抜きと認識牌を並べて確認・修正可能
   - ルール設定から任意の Gemini API キーを設定し、Gemini Vision API モード（`gemini-helium`）へ切り替え可能（未設定・失敗時はオフライン認識に自動フォールバック）
 
@@ -29,7 +29,8 @@
 - `index.html` — アプリ本体（GitHub Pages 公開エントリーポイント）
 - `src/mahjong-engine.js` — 翻・符・役・点数・聴牌計算エンジン
 - `src/tile-svg.js` — 37種麻雀牌 SVG / Canvas 2D レンダラー
-- `src/photo-scanner.js` — オフライン Canvas CV 認識・サンプル写真生成・任意 Gemini Vision 連携
+- `src/physical-prototypes.js` — 物理麻雀牌（34種）の正規化プロトタイプデータ
+- `src/photo-scanner.js` — オフライン2D画像認識・サンプル写真生成・任意 Gemini Vision 連携
 - `src/app.js` — UI コントローラー
 - `src/styles.css` — レスポンシブ／テーマ対応スタイルシート
 - `tests/mahjong-engine.test.mjs` — Node 組み込みテスト（49件）

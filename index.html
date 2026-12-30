@@ -164,12 +164,15 @@
                         <option value="1">1枚</option>
                       </select>
                     </label>
+                    <button type="button" id="btn-rotate-photo" class="btn btn-sm">90°回転</button>
+                    <button type="button" id="btn-reset-crop" class="btn btn-sm" hidden>範囲リセット</button>
                     <button type="button" id="btn-rescan" class="btn btn-sm">再解析</button>
                   </div>
 
                   <p id="scan-status" class="inline-feedback" hidden></p>
 
                   <div id="scan-preview-section" class="scan-preview-section" hidden>
+                    <p style="margin:0;font-size:0.74rem;color:var(--muted-foreground);">画像上をドラッグすると、囲んだ範囲だけを再解析できます（手牌だけ抜粋したい場合に便利です）。</p>
                     <div class="scan-preview-wrap">
                       <canvas id="scan-preview-canvas" class="scan-preview-canvas"></canvas>
                     </div>
