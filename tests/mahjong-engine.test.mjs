@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   calculateScore,
+  calculateScoreFromYaku,
   findTenpaiWaits,
   parseMpszString,
   parseTileCode,
@@ -658,4 +659,350 @@ test('Payment tiers for Dealer and Child (Mangan / Haneman / Baiman / Sanbaiman)
   // 11翻 三倍満
   assert.equal(makeTier(11, false, false).payment.ron, 24000);
   assert.equal(makeTier(11, true, false).payment.ron, 36000);
+});
+
+// 10. Yaku-Selection Mode (calculateScoreFromYaku)
+test('calculateScoreFromYaku: 立直 + 平和 + ツモ -> 20符 3翻 (子 700/1300, 親 1300オール)', () => {
+  const child = calculateScoreFromYaku({
+    selectedYaku: ['riichi', 'pinfu', 'menzen_tsumo'],
+    isMenzen: true,
+    isDealer: false,
+    isTsumo: true,
+  });
+  assert.equal(child.status, 'ok');
+  assert.equal(child.fu, 20);
+  assert.equal(child.totalHan, 3);
+  assert.equal(child.payment.tsumoChild, 700);
+  assert.equal(child.payment.tsumoDealer, 1300);
+
+  const dealer = calculateScoreFromYaku({
+    selectedYaku: ['riichi', 'pinfu', 'menzen_tsumo'],
+    isMenzen: true,
+    isDealer: true,
+    isTsumo: true,
+  });
+  assert.equal(dealer.fu, 20);
+  assert.equal(dealer.totalHan, 3);
+  assert.equal(dealer.payment.tsumoAll, 1300);
+});
+
+test('calculateScoreFromYaku: 平和 + ロン -> 30符 1翻 (子 1000, 親 1500)', () => {
+  const child = calculateScoreFromYaku({
+    selectedYaku: ['pinfu'],
+    isMenzen: true,
+    isDealer: false,
+    isTsumo: false,
+  });
+  assert.equal(child.fu, 30);
+  assert.equal(child.totalHan, 1);
+  assert.equal(child.payment.ron, 1000);
+
+  const dealer = calculateScoreFromYaku({
+    selectedYaku: ['pinfu'],
+    isMenzen: true,
+    isDealer: true,
+    isTsumo: false,
+  });
+  assert.equal(dealer.payment.ron, 1500);
+});
+
+test('calculateScoreFromYaku: 七対子 + 断幺九 + ドラ2 -> 25符 5翻 満貫', () => {
+  const child = calculateScoreFromYaku({
+    selectedYaku: ['chiitoitsu', 'tanyao'],
+    isMenzen: true,
+    isDealer: false,
+    isTsumo: false,
+    doraCount: 2,
+  });
+  assert.equal(child.fu, 25);
+  assert.equal(child.totalHan, 5);
+  assert.equal(child.tier, '満貫');
+  assert.equal(child.payment.ron, 8000);
+
+  const dealer = calculateScoreFromYaku({
+    selectedYaku: ['chiitoitsu', 'tanyao'],
+    isMenzen: true,
+    isDealer: true,
+    isTsumo: false,
+    doraCount: 2,
+  });
+  assert.equal(dealer.payment.ron, 12000);
+});
+
+test('calculateScoreFromYaku: 副露時の喰い下がりと門前限定役の除外', () => {
+  const open = calculateScoreFromYaku({
+    selectedYaku: [
+      'riichi', // menzenOnly -> excluded
+      'pinfu', // menzenOnly -> excluded
+      'honitsu', // 3 -> 2
+      'sanshoku_doujun', // 2 -> 1
+      'ittsuu', // 2 -> 1
+      'chanta', // 2 -> 1
+      'junchan', // 3 -> 2
+      'chinitsu', // 6 -> 5
+    ],
+    isMenzen: false,
+    isDealer: false,
+    isTsumo: false,
+  });
+  assert.ok(!hasYaku(open, '立直'));
+  assert.ok(!hasYaku(open, '平和'));
+  assert.ok(open.yakuList.some((y) => y.name === '混一色' && y.han === 2));
+  assert.ok(open.yakuList.some((y) => y.name === '三色同順' && y.han === 1));
+  assert.ok(open.yakuList.some((y) => y.name === '一気通貫' && y.han === 1));
+  assert.ok(open.yakuList.some((y) => y.name === '混全帯幺九' && y.han === 1));
+  assert.ok(open.yakuList.some((y) => y.name === '純全帯幺九' && y.han === 2));
+  assert.ok(open.yakuList.some((y) => y.name === '清一色' && y.han === 5));
+});
+
+test('calculateScoreFromYaku: 喰いタン OFF で副露断幺九は無効', () => {
+  const r = calculateScoreFromYaku({
+    selectedYaku: ['tanyao'],
+    isMenzen: false,
+    rules: { openTanyao: false },
+  });
+  assert.equal(r.status, 'no_yaku');
+});
+
+test('calculateScoreFromYaku: 喰い平和形ロン -> 30符', () => {
+  const r = calculateScoreFromYaku({
+    selectedYaku: ['tanyao'],
+    isMenzen: false,
+    isTsumo: false,
+    fuMode: 'auto',
+  });
+  assert.equal(r.fu, 30);
+  assert.ok(r.fuBreakdown.some((b) => b.label.includes('喰い平和')));
+  assert.equal(r.payment.ron, 1000);
+});
+
+test('calculateScoreFromYaku: 自動符計算 (40/50/70/110符 & 連風牌4符/2符)', () => {
+  // 副露 混一色(2)+役牌白(1)=3翻, 20 + 4(中張暗刻) + 2(中張明刻) + 2(嵌張) = 28 -> 30? Wait:
+  // With 暗刻(中張4)+明刻(么九4)+嵌張(2)+副底(20)+門前ロン(10)=40
+  const r40 = calculateScoreFromYaku({
+    selectedYaku: ['riichi'],
+    isMenzen: true,
+    isTsumo: false,
+    fuParts: { ankouSimple: 1, minkouYaochuu: 1, wait: 'bad', pair: 'none' },
+  });
+  assert.equal(r40.fu, 40);
+
+  // 20 + 10 + 4(暗刻中張) + 4(明刻么九) + 4(連風牌) + 2(嵌張) = 44 -> 50符
+  const r50 = calculateScoreFromYaku({
+    selectedYaku: ['riichi'],
+    isMenzen: true,
+    isTsumo: false,
+    fuParts: { ankouSimple: 1, minkouYaochuu: 1, wait: 'bad', pair: 'double_wind' },
+    rules: { doubleWindPairFu: 4 },
+  });
+  assert.equal(r50.fu, 50);
+
+  // 連風牌2符ルール: 20+10+4+4+2+2 = 42 -> 50符; without bad wait: 20+10+4+4+2 = 40 vs 44(50)!
+  const r40Rule2 = calculateScoreFromYaku({
+    selectedYaku: ['riichi'],
+    isMenzen: true,
+    isTsumo: false,
+    fuParts: { ankouSimple: 1, minkouYaochuu: 1, wait: 'ryanmen', pair: 'double_wind' },
+    rules: { doubleWindPairFu: 2 },
+  });
+  assert.equal(r40Rule2.fu, 40);
+  const r50Rule4 = calculateScoreFromYaku({
+    selectedYaku: ['riichi'],
+    isMenzen: true,
+    isTsumo: false,
+    fuParts: { ankouSimple: 1, minkouYaochuu: 1, wait: 'ryanmen', pair: 'double_wind' },
+    rules: { doubleWindPairFu: 4 },
+  });
+  assert.equal(r50Rule4.fu, 50);
+
+  // 70符: 20 + 10 + 32(暗槓么九) = 62 -> 70符
+  const r70 = calculateScoreFromYaku({
+    selectedYaku: ['riichi'],
+    isMenzen: true,
+    isTsumo: false,
+    fuParts: { ankanYaochuu: 1 },
+  });
+  assert.equal(r70.fu, 70);
+
+  // 110符: 20 + 10 + 32*2 + 4(明刻么九) + 2(役牌雀頭) + 2(単騎) = 102 -> 110符
+  const r110 = calculateScoreFromYaku({
+    selectedYaku: ['riichi'],
+    isMenzen: true,
+    isTsumo: false,
+    fuParts: { ankanYaochuu: 2, minkouYaochuu: 1, pair: 'yakuhai', wait: 'tanki' === 'tanki' ? 'bad' : 'ryanmen' },
+  });
+  assert.equal(r110.fu, 110);
+});
+
+test('calculateScoreFromYaku: 符を直接指定 (50符 3翻 子 6400 / 親 9600)', () => {
+  const child = calculateScoreFromYaku({
+    selectedYaku: ['honitsu'],
+    isMenzen: true,
+    isDealer: false,
+    isTsumo: false,
+    fuMode: 'manual',
+    manualFu: 50,
+  });
+  assert.equal(child.fu, 50);
+  assert.equal(child.totalHan, 3);
+  assert.equal(child.payment.ron, 6400);
+
+  const dealer = calculateScoreFromYaku({
+    selectedYaku: ['honitsu'],
+    isMenzen: true,
+    isDealer: true,
+    isTsumo: false,
+    fuMode: 'manual',
+    manualFu: 50,
+  });
+  assert.equal(dealer.payment.ron, 9600);
+});
+
+test('calculateScoreFromYaku: 切り上げ満貫 ON / OFF (30符4翻, 60符3翻)', () => {
+  const off4 = calculateScoreFromYaku({
+    selectedYaku: ['pinfu', 'riichi', 'ippatsu'],
+    isMenzen: true,
+    doraCount: 1,
+    rules: { kiriageMangan: false },
+  });
+  assert.equal(off4.fu, 30);
+  assert.equal(off4.totalHan, 4);
+  assert.equal(off4.payment.ron, 7700);
+
+  const on4 = calculateScoreFromYaku({
+    selectedYaku: ['pinfu', 'riichi', 'ippatsu'],
+    isMenzen: true,
+    doraCount: 1,
+    rules: { kiriageMangan: true },
+  });
+  assert.equal(on4.payment.ron, 8000);
+
+  const off60 = calculateScoreFromYaku({
+    selectedYaku: ['yakuhai_haku', 'honitsu'],
+    isMenzen: false,
+    fuMode: 'manual',
+    manualFu: 60,
+    rules: { kiriageMangan: false },
+  });
+  assert.equal(off60.payment.ron, 7700);
+
+  const on60 = calculateScoreFromYaku({
+    selectedYaku: ['yakuhai_haku', 'honitsu'],
+    isMenzen: false,
+    fuMode: 'manual',
+    manualFu: 60,
+    rules: { kiriageMangan: true },
+  });
+  assert.equal(on60.payment.ron, 8000);
+});
+
+test('calculateScoreFromYaku: ドラ・裏ドラ(立直連動)・赤ドラ・本場・供託', () => {
+  const noRiichi = calculateScoreFromYaku({
+    selectedYaku: ['tanyao'],
+    isMenzen: true,
+    isTsumo: false,
+    doraCount: 1,
+    uraDoraCount: 2,
+    redDoraCount: 1,
+  });
+  assert.equal(noRiichi.doraBreakdown.uraDoraCount, 0);
+  assert.equal(noRiichi.doraBreakdown.uraDoraIgnored, true);
+  assert.equal(noRiichi.totalHan, 3); // タンヤオ + ドラ1 + 赤1
+
+  const withDaburu = calculateScoreFromYaku({
+    selectedYaku: ['doubleRiichi', 'tanyao'],
+    isMenzen: true,
+    isDealer: true,
+    isTsumo: false,
+    doraCount: 1,
+    uraDoraCount: 2,
+    redDoraCount: 1,
+    honba: 2,
+    riichiSticks: 1,
+  });
+  assert.equal(withDaburu.doraBreakdown.uraDoraCount, 2);
+  assert.equal(withDaburu.totalHan, 7); // ダブリー2 + タンヤオ1 + ドラ4
+  assert.equal(withDaburu.tier, '跳満');
+  assert.equal(withDaburu.payment.ron, 18000);
+  assert.equal(withDaburu.payment.ronWithHonba, 18600);
+  assert.equal(withDaburu.payment.totalWithExtras, 19600);
+});
+
+test('calculateScoreFromYaku: 役満・ダブル役満・数え役満・小三元警告', () => {
+  const daisangen = calculateScoreFromYaku({
+    selectedYaku: ['daisangen'],
+    isMenzen: false,
+    isDealer: false,
+    isTsumo: false,
+    doraCount: 5, // 役満時はドラ無効
+  });
+  assert.equal(daisangen.isYakuman, true);
+  assert.equal(daisangen.yakumanCount, 1);
+  assert.equal(daisangen.fu, 0);
+  assert.equal(daisangen.payment.ron, 32000);
+
+  const daisuushii = calculateScoreFromYaku({
+    selectedYaku: ['daisuushii'],
+    isMenzen: false,
+    isDealer: false,
+    isTsumo: false,
+    rules: { doubleYakuman: true },
+  });
+  assert.equal(daisuushii.yakumanCount, 2);
+  assert.equal(daisuushii.payment.ron, 64000);
+
+  const kokushi13 = calculateScoreFromYaku({
+    selectedYaku: ['kokushi13'],
+    isMenzen: true,
+    rules: { doubleYakuman: false },
+  });
+  assert.equal(kokushi13.yakumanCount, 1);
+  assert.equal(kokushi13.payment.ron, 32000);
+
+  const tenhou = calculateScoreFromYaku({
+    selectedYaku: ['tenhou'],
+    isMenzen: true,
+    isDealer: true,
+    isTsumo: true,
+  });
+  assert.equal(tenhou.payment.tsumoAll, 16000);
+
+  const chiihou = calculateScoreFromYaku({
+    selectedYaku: ['chiihou'],
+    isMenzen: true,
+    isDealer: false,
+    isTsumo: true,
+  });
+  assert.equal(chiihou.payment.tsumoChild, 8000);
+  assert.equal(chiihou.payment.tsumoDealer, 16000);
+
+  const kazoe = calculateScoreFromYaku({
+    selectedYaku: ['chinitsu', 'ryanpeikou', 'pinfu', 'riichi'],
+    isMenzen: true,
+    doraCount: 2,
+  });
+  // 清一色6 + 二盃口3 + 平和1 + 立直1 + ドラ2 = 13翻
+  assert.equal(kazoe.totalHan, 13);
+  assert.equal(kazoe.tier, '数え役満');
+  assert.equal(kazoe.payment.ron, 32000);
+
+  const shousangenWarn = calculateScoreFromYaku({
+    selectedYaku: ['shousangen'],
+    isMenzen: true,
+  });
+  assert.ok(shousangenWarn.warnings.some((w) => w.includes('小三元')));
+});
+
+test('calculateScoreFromYaku: 役未選択時は no_yaku でも符と内訳を返す', () => {
+  const r = calculateScoreFromYaku({
+    selectedYaku: [],
+    isMenzen: true,
+    isTsumo: false,
+    doraCount: 3,
+    fuParts: { ankouSimple: 1 },
+  });
+  assert.equal(r.status, 'no_yaku');
+  assert.equal(r.fu, 40); // 20 + 10 + 4 = 34 -> 40符
+  assert.ok(r.fuBreakdown.length >= 2);
+  assert.equal(r.payment.total, 0);
 });

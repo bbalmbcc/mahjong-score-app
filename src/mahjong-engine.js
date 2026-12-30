@@ -854,7 +854,65 @@ function evaluateInterpretation(interp, ctx) {
   const totalHan = isYakuman ? 0 : yakuHan + doraHan;
   const hasYaku = isYakuman || yakuHan > 0;
 
-  // --- 基本点 & 支払い点数計算 ---
+  const pay = computePaymentFromHanFu({
+    hasYaku,
+    isYakuman,
+    yakumanMult,
+    totalHan,
+    finalFu,
+    isDealer,
+    isTsumo,
+    honba: 0,
+    riichiSticks: 0,
+    rules,
+  });
+
+  return {
+    hasYaku,
+    isYakuman,
+    yakumanCount: yakumanMult,
+    tier: pay.tier,
+    basePoints: pay.basePoints,
+    yakuHan,
+    doraHan,
+    totalHan,
+    rawFu,
+    fu: finalFu,
+    fuBreakdown,
+    yakuList,
+    payment: {
+      ron: pay.ron,
+      tsumoAll: pay.tsumoAll,
+      tsumoDealer: pay.tsumoDealer,
+      tsumoChild: pay.tsumoChild,
+      total: pay.total,
+    },
+    decomposition: {
+      form: interp.form,
+      pairId: interp.pairId ?? null,
+      waitType: interp.waitType,
+      allMentsu: interp.allMentsu || [],
+      chiitoitsuPairs: interp.chiitoitsuPairs || [],
+    },
+  };
+}
+
+/**
+ * 翻・符・役満倍率・親子・ツモ/ロンから基本点と支払い点数を計算する共通ヘルパー
+ */
+export function computePaymentFromHanFu({
+  hasYaku,
+  isYakuman,
+  yakumanMult = 0,
+  totalHan = 0,
+  finalFu = 0,
+  isDealer = false,
+  isTsumo = false,
+  honba = 0,
+  riichiSticks = 0,
+  rules = DEFAULT_RULES,
+}) {
+  const r = { ...DEFAULT_RULES, ...(rules || {}) };
   let tier = '';
   let basePoints = 0;
 
@@ -870,7 +928,7 @@ function evaluateInterpretation(interp, ctx) {
         6: '六倍役満',
       };
       tier = multLabels[yakumanMult] || `${yakumanMult}倍役満`;
-    } else if (totalHan >= 13 && rules.kazoeYakuman) {
+    } else if (totalHan >= 13 && r.kazoeYakuman) {
       basePoints = 8000;
       tier = '数え役満';
     } else if (totalHan >= 11) {
@@ -886,7 +944,7 @@ function evaluateInterpretation(interp, ctx) {
       basePoints = 2000;
       tier = '満貫';
     } else if (
-      rules.kiriageMangan &&
+      r.kiriageMangan &&
       ((totalHan === 4 && finalFu === 30) || (totalHan === 3 && finalFu === 60))
     ) {
       basePoints = 2000;
@@ -907,56 +965,50 @@ function evaluateInterpretation(interp, ctx) {
   let tsumoAll = 0;
   let tsumoDealer = 0;
   let tsumoChild = 0;
-  let totalPayment = 0;
+  let total = 0;
 
   if (hasYaku) {
     if (isDealer) {
       if (isTsumo) {
         tsumoAll = ceil100(basePoints * 2);
-        totalPayment = tsumoAll * 3;
+        total = tsumoAll * 3;
       } else {
         ron = ceil100(basePoints * 6);
-        totalPayment = ron;
+        total = ron;
       }
     } else {
       if (isTsumo) {
         tsumoChild = ceil100(basePoints);
         tsumoDealer = ceil100(basePoints * 2);
-        totalPayment = tsumoChild * 2 + tsumoDealer;
+        total = tsumoChild * 2 + tsumoDealer;
       } else {
         ron = ceil100(basePoints * 4);
-        totalPayment = ron;
+        total = ron;
       }
     }
   }
 
+  const h = Math.max(0, Math.floor(Number(honba) || 0));
+  const rs = Math.max(0, Math.floor(Number(riichiSticks) || 0));
+  const honbaTotal = h * 300;
+  const riichiTotal = rs * 1000;
+  const totalWithExtras = hasYaku ? total + honbaTotal + riichiTotal : 0;
+
   return {
-    hasYaku,
-    isYakuman,
-    yakumanCount: yakumanMult,
     tier,
     basePoints,
-    yakuHan,
-    doraHan,
-    totalHan,
-    rawFu,
-    fu: finalFu,
-    fuBreakdown,
-    yakuList,
-    payment: {
-      ron,
-      tsumoAll,
-      tsumoDealer,
-      tsumoChild,
-      total: totalPayment,
-    },
-    decomposition: {
-      form: interp.form,
-      pairId: interp.pairId ?? null,
-      waitType: interp.waitType,
-      allMentsu: interp.allMentsu || [],
-      chiitoitsuPairs: interp.chiitoitsuPairs || [],
-    },
+    ron,
+    tsumoAll,
+    tsumoDealer,
+    tsumoChild,
+    total,
+    ronWithHonba: ron + (hasYaku && !isTsumo ? honbaTotal : 0),
+    tsumoAllWithHonba: tsumoAll + (hasYaku && isTsumo && isDealer ? h * 100 : 0),
+    tsumoDealerWithHonba: tsumoDealer + (hasYaku && isTsumo && !isDealer ? h * 100 : 0),
+    tsumoChildWithHonba: tsumoChild + (hasYaku && isTsumo && !isDealer ? h * 100 : 0),
+    honbaTotal,
+    riichiTotal,
+    totalWithExtras,
   };
 }
 
@@ -1329,6 +1381,336 @@ export function calculateScore(input) {
       totalWithExtras,
     },
     doraBreakdown: doraInfo,
+    warnings,
+  };
+}
+
+export const DEFAULT_FU_PARTS = {
+  wait: 'ryanmen', // 'ryanmen' | 'bad'
+  pair: 'none', // 'none' | 'yakuhai' | 'double_wind'
+  minkouSimple: 0,
+  minkouYaochuu: 0,
+  ankouSimple: 0,
+  ankouYaochuu: 0,
+  minkanSimple: 0,
+  minkanYaochuu: 0,
+  ankanSimple: 0,
+  ankanYaochuu: 0,
+};
+
+export const YAKU_CATALOG = [
+  // 1翻
+  { id: 'riichi', name: '立直', group: '1han', closedHan: 1, openHan: 0, menzenOnly: true, flagKey: 'riichi', conflicts: ['doubleRiichi', 'tenhou', 'chiihou'] },
+  { id: 'ippatsu', name: '一発', group: '1han', closedHan: 1, openHan: 0, menzenOnly: true, requiresRiichi: true, flagKey: 'ippatsu', conflicts: ['tenhou', 'chiihou'] },
+  { id: 'menzen_tsumo', name: '門前清自摸和', group: '1han', closedHan: 1, openHan: 0, menzenOnly: true, tsumoOnly: true, conflicts: [] },
+  { id: 'pinfu', name: '平和', group: '1han', closedHan: 1, openHan: 0, menzenOnly: true, conflicts: ['chiitoitsu', 'toitoi', 'sanankou', 'sanshoku_doukou', 'sankantsu', 'shousangen', 'honroutou'] },
+  { id: 'tanyao', name: '断幺九', group: '1han', closedHan: 1, openHan: 1, isOpenTanyao: true, conflicts: ['chanta', 'junchan', 'honroutou', 'yakuhai_round', 'yakuhai_seat', 'yakuhai_haku', 'yakuhai_hatsu', 'yakuhai_chun', 'shousangen'] },
+  { id: 'iipeikou', name: '一盃口', group: '1han', closedHan: 1, openHan: 0, menzenOnly: true, conflicts: ['ryanpeikou', 'chiitoitsu', 'toitoi', 'honroutou'] },
+  { id: 'yakuhai_round', name: '場風牌', group: '1han', closedHan: 1, openHan: 1, conflicts: ['tanyao'] },
+  { id: 'yakuhai_seat', name: '自風牌', group: '1han', closedHan: 1, openHan: 1, conflicts: ['tanyao'] },
+  { id: 'yakuhai_haku', name: '役牌・白', group: '1han', closedHan: 1, openHan: 1, conflicts: ['tanyao'] },
+  { id: 'yakuhai_hatsu', name: '役牌・發', group: '1han', closedHan: 1, openHan: 1, conflicts: ['tanyao'] },
+  { id: 'yakuhai_chun', name: '役牌・中', group: '1han', closedHan: 1, openHan: 1, conflicts: ['tanyao'] },
+  { id: 'rinshan', name: '嶺上開花', group: '1han', closedHan: 1, openHan: 1, tsumoOnly: true, flagKey: 'rinshan', conflicts: ['chankan', 'tenhou', 'chiihou'] },
+  { id: 'chankan', name: '槍槓', group: '1han', closedHan: 1, openHan: 1, ronOnly: true, flagKey: 'chankan', conflicts: ['rinshan', 'tenhou', 'chiihou'] },
+  { id: 'haitei', name: '海底摸月 / 河底撈魚', group: '1han', closedHan: 1, openHan: 1, flagKey: 'haitei', conflicts: ['tenhou', 'chiihou'] },
+
+  // 2翻
+  { id: 'doubleRiichi', name: 'ダブル立直', group: '2han', closedHan: 2, openHan: 0, menzenOnly: true, flagKey: 'doubleRiichi', conflicts: ['riichi', 'tenhou', 'chiihou'] },
+  { id: 'chiitoitsu', name: '七対子', group: '2han', closedHan: 2, openHan: 0, menzenOnly: true, fixedFu: 25, conflicts: ['pinfu', 'iipeikou', 'ryanpeikou', 'toitoi', 'sanankou', 'sanshoku_doujun', 'ittsuu', 'chanta', 'junchan', 'sanshoku_doukou', 'sankantsu', 'shousangen'] },
+  { id: 'toitoi', name: '対々和', group: '2han', closedHan: 2, openHan: 2, conflicts: ['pinfu', 'chiitoitsu', 'iipeikou', 'ryanpeikou', 'sanshoku_doujun', 'ittsuu', 'chanta', 'junchan'] },
+  { id: 'sanankou', name: '三暗刻', group: '2han', closedHan: 2, openHan: 2, conflicts: ['pinfu', 'chiitoitsu'] },
+  { id: 'sanshoku_doujun', name: '三色同順', group: '2han', closedHan: 2, openHan: 1, conflicts: ['chiitoitsu', 'toitoi', 'honroutou'] },
+  { id: 'ittsuu', name: '一気通貫', group: '2han', closedHan: 2, openHan: 1, conflicts: ['chiitoitsu', 'toitoi', 'honroutou'] },
+  { id: 'chanta', name: '混全帯幺九', group: '2han', closedHan: 2, openHan: 1, conflicts: ['tanyao', 'junchan', 'honroutou', 'chiitoitsu', 'toitoi'] },
+  { id: 'sanshoku_doukou', name: '三色同刻', group: '2han', closedHan: 2, openHan: 2, conflicts: ['pinfu', 'chiitoitsu'] },
+  { id: 'sankantsu', name: '三槓子', group: '2han', closedHan: 2, openHan: 2, conflicts: ['pinfu', 'chiitoitsu'] },
+  { id: 'shousangen', name: '小三元', group: '2han', closedHan: 2, openHan: 2, conflicts: ['pinfu', 'chiitoitsu', 'tanyao'] },
+  { id: 'honroutou', name: '混老頭', group: '2han', closedHan: 2, openHan: 2, conflicts: ['tanyao', 'pinfu', 'chanta', 'junchan', 'iipeikou', 'ryanpeikou', 'sanshoku_doujun', 'ittsuu'] },
+
+  // 3翻・6翻
+  { id: 'honitsu', name: '混一色', group: '3han6han', closedHan: 3, openHan: 2, conflicts: ['chinitsu'] },
+  { id: 'junchan', name: '純全帯幺九', group: '3han6han', closedHan: 3, openHan: 2, conflicts: ['tanyao', 'chanta', 'honroutou', 'chiitoitsu', 'toitoi'] },
+  { id: 'ryanpeikou', name: '二盃口', group: '3han6han', closedHan: 3, openHan: 0, menzenOnly: true, conflicts: ['iipeikou', 'chiitoitsu', 'toitoi', 'honroutou'] },
+  { id: 'chinitsu', name: '清一色', group: '3han6han', closedHan: 6, openHan: 5, conflicts: ['honitsu'] },
+
+  // 役満
+  { id: 'kokushi', name: '国士無双', group: 'yakuman', yakuman: 1, menzenOnly: true, conflicts: ['kokushi13'] },
+  { id: 'kokushi13', name: '国士無双十三面待ち', group: 'yakuman', yakuman: 2, doubleEligible: true, menzenOnly: true, conflicts: ['kokushi'] },
+  { id: 'suuankou', name: '四暗刻', group: 'yakuman', yakuman: 1, menzenOnly: true, conflicts: ['suuankou_tanki'] },
+  { id: 'suuankou_tanki', name: '四暗刻単騎', group: 'yakuman', yakuman: 2, doubleEligible: true, menzenOnly: true, conflicts: ['suuankou'] },
+  { id: 'daisangen', name: '大三元', group: 'yakuman', yakuman: 1, conflicts: [] },
+  { id: 'tsuuiisou', name: '字一色', group: 'yakuman', yakuman: 1, conflicts: [] },
+  { id: 'ryuuiisou', name: '緑一色', group: 'yakuman', yakuman: 1, conflicts: [] },
+  { id: 'chinroutou', name: '清老頭', group: 'yakuman', yakuman: 1, conflicts: [] },
+  { id: 'shousuushii', name: '小四喜', group: 'yakuman', yakuman: 1, conflicts: ['daisuushii'] },
+  { id: 'daisuushii', name: '大四喜', group: 'yakuman', yakuman: 2, doubleEligible: true, conflicts: ['shousuushii'] },
+  { id: 'suukantsu', name: '四槓子', group: 'yakuman', yakuman: 1, conflicts: [] },
+  { id: 'chuuren', name: '九蓮宝燈', group: 'yakuman', yakuman: 1, menzenOnly: true, conflicts: ['chuuren_pure'] },
+  { id: 'chuuren_pure', name: '純正九蓮宝燈', group: 'yakuman', yakuman: 2, doubleEligible: true, menzenOnly: true, conflicts: ['chuuren'] },
+  { id: 'tenhou', name: '天和', group: 'yakuman', yakuman: 1, menzenOnly: true, dealerOnly: true, tsumoOnly: true, flagKey: 'tenhou', conflicts: ['chiihou', 'riichi', 'doubleRiichi', 'ippatsu', 'rinshan', 'chankan', 'haitei'] },
+  { id: 'chiihou', name: '地和', group: 'yakuman', yakuman: 1, menzenOnly: true, childOnly: true, tsumoOnly: true, flagKey: 'chiihou', conflicts: ['tenhou', 'riichi', 'doubleRiichi', 'ippatsu', 'rinshan', 'chankan', 'haitei'] },
+];
+
+export const YAKU_BY_ID = new Map(YAKU_CATALOG.map((y) => [y.id, y]));
+
+export function getYakuDisplayName(yaku, { isTsumo = false, roundWind = 27, seatWind = 28 } = {}) {
+  if (yaku.id === 'yakuhai_round') return `場風・${WIND_NAMES[roundWind] || '東'}`;
+  if (yaku.id === 'yakuhai_seat') return `自風・${WIND_NAMES[seatWind] || '南'}`;
+  if (yaku.id === 'haitei') return isTsumo ? '海底摸月' : '河底撈魚';
+  return yaku.name;
+}
+
+export function getYakuEffectiveHan(yaku, isMenzen, rules = DEFAULT_RULES) {
+  if (yaku.yakuman) {
+    if (yaku.doubleEligible) return rules.doubleYakuman ? 2 : 1;
+    return yaku.yakuman;
+  }
+  if (yaku.isOpenTanyao && !isMenzen && !rules.openTanyao) return 0;
+  return isMenzen ? yaku.closedHan : yaku.openHan;
+}
+
+/**
+ * 役選択モードの点数計算（手牌なし・役選択＋符内訳/直接指定＋ドラ枚数）
+ */
+export function calculateScoreFromYaku(input = {}) {
+  const rules = { ...DEFAULT_RULES, ...(input.rules || {}) };
+  const isMenzen = input.isMenzen !== false;
+  const isDealer = Boolean(input.isDealer);
+  const isTsumo = Boolean(input.isTsumo);
+  const roundWind = input.roundWind ?? 27;
+  const seatWind = isDealer ? 27 : (input.seatWind && input.seatWind !== 27 ? input.seatWind : 28);
+  const honba = Math.max(0, Math.floor(Number(input.honba) || 0));
+  const riichiSticks = Math.max(0, Math.floor(Number(input.riichiSticks) || 0));
+  const fuMode = input.fuMode === 'manual' ? 'manual' : 'auto';
+  const manualFu = Math.max(20, Math.min(110, Math.floor(Number(input.manualFu) || 30)));
+  const fuParts = { ...DEFAULT_FU_PARTS, ...(input.fuParts || {}) };
+
+  const selectedSet = new Set(Array.isArray(input.selectedYaku) ? input.selectedYaku : []);
+  const warnings = [];
+
+  const activeRiichi = isMenzen && (selectedSet.has('riichi') || selectedSet.has('doubleRiichi'));
+  const rawDora = Math.max(0, Math.floor(Number(input.doraCount) || 0));
+  const rawUra = Math.max(0, Math.floor(Number(input.uraDoraCount) || 0));
+  const rawRed = Math.max(0, Math.floor(Number(input.redDoraCount) || 0));
+  const uraDoraIgnored = rawUra > 0 && !activeRiichi;
+  const uraDoraCount = activeRiichi ? rawUra : 0;
+
+  if (uraDoraIgnored) {
+    warnings.push('裏ドラは立直（またはダブル立直）時のみ加算されます');
+  }
+
+  // 成立する役を抽出（門前・ツモ・ロン・親子・ルール制約を反映）
+  const activeRegular = [];
+  const activeYakuman = [];
+
+  for (const yaku of YAKU_CATALOG) {
+    if (!selectedSet.has(yaku.id)) continue;
+    if (yaku.menzenOnly && !isMenzen) continue;
+    if (yaku.tsumoOnly && !isTsumo) continue;
+    if (yaku.ronOnly && isTsumo) continue;
+    if (yaku.dealerOnly && !isDealer) continue;
+    if (yaku.childOnly && isDealer) continue;
+    if (yaku.requiresRiichi && !activeRiichi) continue;
+
+    const eff = getYakuEffectiveHan(yaku, isMenzen, rules);
+    if (eff <= 0) continue;
+
+    const name = getYakuDisplayName(yaku, { isTsumo, roundWind, seatWind });
+    if (yaku.yakuman) {
+      activeYakuman.push({ name, han: 0, yakuman: eff, isDora: false, note: '' });
+    } else {
+      activeRegular.push({ name, han: eff, isDora: false, note: '' });
+    }
+  }
+
+  if (selectedSet.has('shousangen') && activeYakuman.length === 0) {
+    const dragonCount = ['yakuhai_haku', 'yakuhai_hatsu', 'yakuhai_chun'].filter((id) =>
+      selectedSet.has(id)
+    ).length;
+    if (dragonCount < 2) {
+      warnings.push('小三元成立時は役牌（三元牌2種）もあわせて選択してください');
+    }
+  }
+
+  const isYakuman = activeYakuman.length > 0;
+  const yakumanMult = activeYakuman.reduce((acc, y) => acc + y.yakuman, 0);
+  const yakuList = isYakuman ? [...activeYakuman] : [...activeRegular];
+  const yakuHan = isYakuman ? 0 : activeRegular.reduce((acc, y) => acc + y.han, 0);
+
+  let doraHan = 0;
+  if (!isYakuman) {
+    if (rawDora > 0) {
+      yakuList.push({ name: 'ドラ', han: rawDora, isDora: true, note: '' });
+      doraHan += rawDora;
+    }
+    if (uraDoraCount > 0) {
+      yakuList.push({ name: '裏ドラ', han: uraDoraCount, isDora: true, note: '' });
+      doraHan += uraDoraCount;
+    }
+    if (rawRed > 0) {
+      yakuList.push({ name: '赤ドラ', han: rawRed, isDora: true, note: '' });
+      doraHan += rawRed;
+    }
+  }
+
+  const totalHan = isYakuman ? 0 : yakuHan + doraHan;
+  const hasYaku = isYakuman || yakuHan > 0;
+
+  // --- 符計算 ---
+  const fuBreakdown = [];
+  let rawFu = 0;
+  let finalFu = 0;
+  let fuLockedReason = '';
+
+  const hasChiitoi = isMenzen && selectedSet.has('chiitoitsu');
+  const hasPinfu = isMenzen && selectedSet.has('pinfu');
+
+  if (isYakuman) {
+    fuBreakdown.push({ label: '役満（符計算なし）', fu: 0 });
+    fuLockedReason = '役満は符計算を行いません';
+    rawFu = 0;
+    finalFu = 0;
+  } else if (hasChiitoi) {
+    fuBreakdown.push({ label: '七対子（固定）', fu: 25 });
+    fuLockedReason = '七対子は25符固定です';
+    rawFu = 25;
+    finalFu = 25;
+  } else if (hasPinfu && isTsumo) {
+    fuBreakdown.push({ label: '平和ツモ（固定）', fu: 20 });
+    fuLockedReason = '平和ツモは20符固定です';
+    rawFu = 20;
+    finalFu = 20;
+  } else if (hasPinfu && !isTsumo) {
+    fuBreakdown.push({ label: '副底（基本符）', fu: 20 });
+    fuBreakdown.push({ label: '門前加符（ロン）', fu: 10 });
+    fuLockedReason = '平和ロンは30符固定です';
+    rawFu = 30;
+    finalFu = 30;
+  } else if (fuMode === 'manual') {
+    fuBreakdown.push({ label: '符を手動指定', fu: manualFu });
+    rawFu = manualFu;
+    finalFu = manualFu;
+  } else {
+    fuBreakdown.push({ label: '副底（基本符）', fu: 20 });
+    rawFu = 20;
+
+    if (isMenzen && !isTsumo) {
+      fuBreakdown.push({ label: '門前加符（ロン）', fu: 10 });
+      rawFu += 10;
+    } else if (isTsumo) {
+      fuBreakdown.push({ label: 'ツモ符', fu: 2 });
+      rawFu += 2;
+    }
+
+    const meldDefs = [
+      { key: 'minkouSimple', label: '明刻（中張）', unit: 2 },
+      { key: 'minkouYaochuu', label: '明刻（么九）', unit: 4 },
+      { key: 'ankouSimple', label: '暗刻（中張）', unit: 4 },
+      { key: 'ankouYaochuu', label: '暗刻（么九）', unit: 8 },
+      { key: 'minkanSimple', label: '明槓（中張）', unit: 8 },
+      { key: 'minkanYaochuu', label: '明槓（么九）', unit: 16 },
+      { key: 'ankanSimple', label: '暗槓（中張）', unit: 16 },
+      { key: 'ankanYaochuu', label: '暗槓（么九）', unit: 32 },
+    ];
+    for (const def of meldDefs) {
+      const cnt = Math.max(0, Math.min(4, Math.floor(Number(fuParts[def.key]) || 0)));
+      if (cnt > 0) {
+        const subFu = cnt * def.unit;
+        fuBreakdown.push({ label: cnt === 1 ? def.label : `${def.label} ×${cnt}`, fu: subFu });
+        rawFu += subFu;
+      }
+    }
+
+    if (fuParts.pair === 'double_wind') {
+      const val = rules.doubleWindPairFu === 2 ? 2 : 4;
+      fuBreakdown.push({ label: '雀頭（連風牌）', fu: val });
+      rawFu += val;
+    } else if (fuParts.pair === 'yakuhai') {
+      fuBreakdown.push({ label: '雀頭（役牌）', fu: 2 });
+      rawFu += 2;
+    }
+
+    if (fuParts.wait === 'bad') {
+      fuBreakdown.push({ label: '嵌張・辺張・単騎待ち', fu: 2 });
+      rawFu += 2;
+    }
+
+    if (!isMenzen && !isTsumo && rawFu === 20) {
+      fuBreakdown.push({ label: '喰い平和形特例（ロン）', fu: 10 });
+      rawFu += 10;
+    }
+
+    finalFu = ceil10(rawFu);
+  }
+
+  const pay = computePaymentFromHanFu({
+    hasYaku,
+    isYakuman,
+    yakumanMult,
+    totalHan,
+    finalFu,
+    isDealer,
+    isTsumo,
+    honba,
+    riichiSticks,
+    rules,
+  });
+
+  const doraBreakdown = {
+    mode: 'manual',
+    doraCount: rawDora,
+    uraDoraCount,
+    uraDoraRawCount: rawUra,
+    redDoraCount: rawRed,
+    autoRedCount: rawRed,
+    uraDoraIgnored,
+    doraMatches: [],
+    uraDoraMatches: [],
+  };
+
+  return {
+    status: hasYaku ? 'ok' : 'no_yaku',
+    message: hasYaku ? '' : '役が選択されていません（1つ以上選択してください。ドラのみでは和了できません）',
+    effectiveCount: 14,
+    isDealer,
+    isTsumo,
+    isMenzen,
+    roundWind,
+    seatWind,
+    honba,
+    riichiSticks,
+    hasYaku,
+    isYakuman,
+    yakumanCount: yakumanMult,
+    tier: pay.tier,
+    basePoints: pay.basePoints,
+    yakuHan,
+    doraHan,
+    totalHan,
+    rawFu,
+    fu: finalFu,
+    fuBreakdown,
+    fuLockedReason,
+    yakuList,
+    payment: {
+      ron: pay.ron,
+      tsumoAll: pay.tsumoAll,
+      tsumoDealer: pay.tsumoDealer,
+      tsumoChild: pay.tsumoChild,
+      total: pay.total,
+      ronWithHonba: pay.ronWithHonba,
+      tsumoAllWithHonba: pay.tsumoAllWithHonba,
+      tsumoDealerWithHonba: pay.tsumoDealerWithHonba,
+      tsumoChildWithHonba: pay.tsumoChildWithHonba,
+      honbaTotal: pay.honbaTotal,
+      riichiTotal: pay.riichiTotal,
+      totalWithExtras: pay.totalWithExtras,
+    },
+    decomposition: {
+      form: 'yaku_only',
+    },
+    doraBreakdown,
     warnings,
   };
 }

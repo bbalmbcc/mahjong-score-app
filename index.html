@@ -47,7 +47,7 @@
         <div id="brand-emblem" class="brand-emblem" aria-hidden="true"></div>
         <div>
           <h1 class="app-title">麻雀 点数計算</h1>
-          <p class="app-subtitle">写真読み取り・牌入力対応（翻・符・親/子・ドラ・裏ドラ）</p>
+          <p class="app-subtitle">写真読み取り・牌入力・役選択対応（翻・符・親/子・ドラ・裏ドラ）</p>
         </div>
       </div>
       <div class="header-actions">
@@ -60,7 +60,7 @@
 
     <main class="stack-col">
       <!-- 手牌トレイ -->
-      <section class="hand-tray" aria-label="現在の手牌">
+      <section class="hand-tray" id="hand-tray-section" aria-label="現在の手牌">
         <div class="hand-tray-head">
           <div class="hand-tray-title">
             <span>手牌</span>
@@ -90,6 +90,7 @@
               <div class="tab-list" role="tablist" aria-label="入力方法の切替">
                 <button type="button" id="tab-manual" class="tab-btn" role="tab" aria-selected="true" aria-controls="panel-manual">牌入力</button>
                 <button type="button" id="tab-photo" class="tab-btn" role="tab" aria-selected="false" aria-controls="panel-photo" tabindex="-1">写真・カメラ読み取り</button>
+                <button type="button" id="tab-yaku" class="tab-btn" role="tab" aria-selected="false" aria-controls="panel-yaku" tabindex="-1">役選択で計算</button>
               </div>
 
               <!-- Tab 1: 牌入力 -->
@@ -187,6 +188,71 @@
                   </div>
                 </div>
               </div>
+
+              <!-- Tab 3: 役選択で計算 -->
+              <div id="panel-yaku" class="tab-panel" role="tabpanel" aria-labelledby="tab-yaku" hidden>
+                <div class="yaku-mode-wrap">
+                  <div class="yaku-top-bar">
+                    <fieldset class="cond-fieldset">
+                      <legend class="cond-legend">門前 / 副露（鳴き）</legend>
+                      <div class="segmented">
+                        <label class="choice-pill" style="padding:0.28rem 0.65rem;font-size:0.78rem;"><input type="radio" name="yaku-menzen" value="menzen" checked>門前（鳴きなし）</label>
+                        <label class="choice-pill" style="padding:0.28rem 0.65rem;font-size:0.78rem;"><input type="radio" name="yaku-menzen" value="open">副露あり（鳴き）</label>
+                      </div>
+                    </fieldset>
+                    <button type="button" id="btn-clear-yaku" class="btn btn-sm btn-danger">役・符をクリア</button>
+                  </div>
+
+                  <div id="yaku-preset-bar" class="preset-bar" aria-label="役の組み合わせ例"></div>
+
+                  <div id="yaku-groups" class="yaku-groups"></div>
+
+                  <!-- 符の計算エリア -->
+                  <div class="yaku-fu-section">
+                    <div class="dora-header">
+                      <span style="font-size:0.84rem;font-weight:700;">符の計算</span>
+                      <div class="segmented" role="radiogroup" aria-label="符の入力モード">
+                        <label class="choice-pill" style="padding:0.24rem 0.55rem;font-size:0.75rem;"><input type="radio" name="yaku-fu-mode" value="auto" checked>内訳から自動計算</label>
+                        <label class="choice-pill" style="padding:0.24rem 0.55rem;font-size:0.75rem;"><input type="radio" name="yaku-fu-mode" value="manual">符を直接指定</label>
+                      </div>
+                    </div>
+
+                    <p id="yaku-fu-lock-note" class="yaku-fu-lock-note" hidden></p>
+
+                    <div id="yaku-fu-auto-panel" class="yaku-fu-auto">
+                      <div class="cond-grid">
+                        <fieldset class="cond-fieldset">
+                          <legend class="cond-legend">待ちの形</legend>
+                          <div class="segmented">
+                            <label class="choice-pill" style="padding:0.26rem 0.58rem;font-size:0.76rem;"><input type="radio" name="yaku-fu-wait" value="ryanmen" checked>両面・双碰 (+0符)</label>
+                            <label class="choice-pill" style="padding:0.26rem 0.58rem;font-size:0.76rem;"><input type="radio" name="yaku-fu-wait" value="bad">嵌張・辺張・単騎 (+2符)</label>
+                          </div>
+                        </fieldset>
+
+                        <fieldset class="cond-fieldset">
+                          <legend class="cond-legend">雀頭（アタマ）</legend>
+                          <div class="segmented">
+                            <label class="choice-pill" style="padding:0.26rem 0.58rem;font-size:0.76rem;"><input type="radio" name="yaku-fu-pair" value="none" checked>数牌・オタ風 (+0符)</label>
+                            <label class="choice-pill" style="padding:0.26rem 0.58rem;font-size:0.76rem;"><input type="radio" name="yaku-fu-pair" value="yakuhai">役牌 (+2符)</label>
+                            <label class="choice-pill" style="padding:0.26rem 0.58rem;font-size:0.76rem;"><input type="radio" name="yaku-fu-pair" value="double_wind" id="radio-yaku-double-wind"><span id="label-yaku-double-wind">連風牌 (+4符)</span></label>
+                          </div>
+                        </fieldset>
+                      </div>
+
+                      <details class="detail-box" open>
+                        <summary>面子の符（刻子・槓子：<span id="yaku-fu-meld-count">0 / 4</span>面子）</summary>
+                        <div class="detail-body">
+                          <div id="yaku-fu-steppers" class="yaku-fu-steppers"></div>
+                        </div>
+                      </details>
+                    </div>
+
+                    <div id="yaku-fu-manual-panel" hidden>
+                      <div id="yaku-fu-pills" class="fu-pill-grid" role="group" aria-label="符の直接選択"></div>
+                    </div>
+                  </div>
+                </div>
+              </div>
             </section>
 
             <!-- 場の状況・親/子・ドラ・裏ドラ -->
@@ -235,10 +301,11 @@
               <div class="dora-section">
                 <div class="dora-header">
                   <span style="font-size:0.84rem;font-weight:700;">ドラ・裏ドラ・赤ドラ</span>
-                  <div class="segmented" role="radiogroup" aria-label="ドラ入力モード">
+                  <div id="dora-mode-toggle" class="segmented" role="radiogroup" aria-label="ドラ入力モード">
                     <label class="choice-pill" style="padding:0.24rem 0.55rem;font-size:0.75rem;"><input type="radio" name="dora-mode" value="indicator" checked>表示牌で入力</label>
                     <label class="choice-pill" style="padding:0.24rem 0.55rem;font-size:0.75rem;"><input type="radio" name="dora-mode" value="manual">枚数で直接入力</label>
                   </div>
+                  <span id="dora-yaku-note" style="font-size:0.74rem;color:var(--muted-foreground);" hidden>役選択モードでは枚数指定のドラを使用します</span>
                 </div>
 
                 <div id="dora-indicator-panel" class="dora-slots-grid">

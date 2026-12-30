@@ -1,8 +1,14 @@
 import {
+  DEFAULT_FU_PARTS,
   DEFAULT_RULES,
   WIND_NAMES,
+  YAKU_BY_ID,
+  YAKU_CATALOG,
   calculateScore,
+  calculateScoreFromYaku,
   formatTilesMpsz,
+  getYakuDisplayName,
+  getYakuEffectiveHan,
   nextDoraTile,
   parseMpszString,
   sortTiles,
@@ -19,6 +25,77 @@ import {
   generateSamplePhotoCanvas,
   slotsToMpsz,
 } from './photo-scanner.js';
+
+const YAKU_QUICK_PRESETS = [
+  {
+    id: 'riichi_pinfu_tsumo',
+    label: '立直・平和・ツモ',
+    isMenzen: true,
+    isTsumo: true,
+    yaku: ['riichi', 'pinfu', 'menzen_tsumo'],
+    dora: 0,
+    ura: 0,
+    red: 0,
+    fuParts: {},
+  },
+  {
+    id: 'tanyao_red',
+    label: 'タンヤオ・赤1',
+    isMenzen: false,
+    isTsumo: false,
+    yaku: ['tanyao'],
+    dora: 0,
+    ura: 0,
+    red: 1,
+    fuParts: {},
+  },
+  {
+    id: 'honitsu_yakuhai',
+    label: '混一色・役牌(鳴き)',
+    isMenzen: false,
+    isTsumo: false,
+    yaku: ['honitsu', 'yakuhai_haku'],
+    dora: 0,
+    ura: 0,
+    red: 0,
+    fuParts: { minkouYaochuu: 1 },
+  },
+  {
+    id: 'chiitoi_dora2',
+    label: '七対子・ドラ2',
+    isMenzen: true,
+    isTsumo: false,
+    yaku: ['chiitoitsu'],
+    dora: 2,
+    ura: 0,
+    red: 0,
+    fuParts: {},
+  },
+  {
+    id: 'toitoi_sanankou',
+    label: '対々和・三暗刻',
+    isMenzen: false,
+    isTsumo: false,
+    yaku: ['toitoi', 'sanankou'],
+    dora: 0,
+    ura: 0,
+    red: 0,
+    fuParts: { ankouSimple: 3, minkouYaochuu: 1 },
+  },
+];
+
+const MANUAL_FU_OPTIONS = [20, 25, 30, 40, 50, 60, 70, 80, 90, 100, 110];
+
+const FU_MELD_STEPPERS = [
+  { key: 'minkouSimple', label: '中張 明刻 (+2)' },
+  { key: 'minkouYaochuu', label: '么九 明刻 (+4)' },
+  { key: 'ankouSimple', label: '中張 暗刻 (+4)' },
+  { key: 'ankouYaochuu', label: '么九 暗刻 (+8)' },
+  { key: 'minkanSimple', label: '中張 明槓 (+8)' },
+  { key: 'minkanYaochuu', label: '么九 明槓 (+16)' },
+  { key: 'ankanSimple', label: '中張 暗槓 (+16)' },
+  { key: 'ankanYaochuu', label: '么九 暗槓 (+32)' },
+];
 
 const PRESET_HANDS = [
   {
@@ -135,7 +212,7 @@ const state = {
   melds: [],
   removeMode: false,
   inputTarget: 'closed', // 'closed' | 'chi' | 'pon' | 'minkan' | 'ankan' | 'dora' | 'ura'
-  activeTab: 'manual', // 'manual' | 'photo'
+  activeTab: 'manual', // 'manual' | 'photo' | 'yaku'
   isDealer: false,
   isTsumo: false,
   roundWind: 27,
@@ -178,6 +255,16 @@ const state = {
   scanStatusKind: 'normal', // 'normal' | 'ok' | 'error'
   scanShowAllPicker: false,
   cameraStream: null,
+  // Yaku-selection mode state
+  yakuMode: {
+    isMenzen: true,
+    selected: new Set(['riichi', 'pinfu']),
+    fuMode: 'auto', // 'auto' | 'manual'
+    manualFu: 30,
+    fuParts: { ...DEFAULT_FU_PARTS },
+    redDora: 0,
+    yakumanOpen: false,
+  },
 };
 
 const els = {};
@@ -186,6 +273,7 @@ function cacheElements() {
   const ids = [
     'brand-emblem',
     'preset-bar',
+    'hand-tray-section',
     'btn-open-settings',
     'btn-reset-all',
     'tray-count-badge',
@@ -197,8 +285,22 @@ function cacheElements() {
     'tenpai-waits-bar',
     'tab-manual',
     'tab-photo',
+    'tab-yaku',
     'panel-manual',
     'panel-photo',
+    'panel-yaku',
+    'btn-clear-yaku',
+    'yaku-preset-bar',
+    'yaku-groups',
+    'yaku-fu-lock-note',
+    'yaku-fu-auto-panel',
+    'yaku-fu-manual-panel',
+    'yaku-fu-meld-count',
+    'yaku-fu-steppers',
+    'yaku-fu-pills',
+    'label-yaku-double-wind',
+    'dora-mode-toggle',
+    'dora-yaku-note',
     'target-pills',
     'meld-builder-banner',
     'picker-suits',
@@ -362,6 +464,12 @@ function resetAll() {
   state.pickerNotice = '';
   state.mpszError = '';
   state.mpszOk = '';
+  state.yakuMode.isMenzen = true;
+  state.yakuMode.selected.clear();
+  state.yakuMode.fuMode = 'auto';
+  state.yakuMode.manualFu = 30;
+  state.yakuMode.fuParts = { ...DEFAULT_FU_PARTS };
+  state.yakuMode.redDora = 0;
   if (els['mpsz-input']) els['mpsz-input'].value = '';
   renderAll();
 }
@@ -735,10 +843,19 @@ function renderConditionsPanel(scoreResult) {
   });
 
   // Dora mode
+  const isYakuTab = state.activeTab === 'yaku';
+  if (els['dora-mode-toggle']) els['dora-mode-toggle'].hidden = isYakuTab;
+  if (els['dora-yaku-note']) els['dora-yaku-note'].hidden = !isYakuTab;
+
   const dmRadio = document.querySelector(`input[name="dora-mode"][value="${state.doraMode}"]`);
   if (dmRadio) dmRadio.checked = true;
-  els['dora-indicator-panel'].hidden = state.doraMode !== 'indicator';
-  els['dora-manual-panel'].hidden = state.doraMode !== 'manual';
+  if (isYakuTab) {
+    els['dora-indicator-panel'].hidden = true;
+    els['dora-manual-panel'].hidden = false;
+  } else {
+    els['dora-indicator-panel'].hidden = state.doraMode !== 'indicator';
+    els['dora-manual-panel'].hidden = state.doraMode !== 'manual';
+  }
 
   const allCounts = getHandUsedCounts();
   const autoRedCount =
@@ -772,18 +889,26 @@ function renderConditionsPanel(scoreResult) {
   els['dora-ind-list'].innerHTML = renderIndList(state.doraIndicators, 'dora');
   els['ura-ind-list'].innerHTML = renderIndList(state.uraDoraIndicators, 'ura');
 
-  const isMenzen = state.melds.every((m) => m.type === 'ankan');
-  const activeRiichi = isMenzen && (state.flags.riichi || state.flags.doubleRiichi);
-  els['ura-ignored-note'].hidden = !(state.uraDoraIndicators.length > 0 && !activeRiichi);
+  const isMenzen = isYakuTab ? state.yakuMode.isMenzen : state.melds.every((m) => m.type === 'ankan');
+  const activeRiichi = isYakuTab
+    ? isMenzen && (state.yakuMode.selected.has('riichi') || state.yakuMode.selected.has('doubleRiichi'))
+    : isMenzen && (state.flags.riichi || state.flags.doubleRiichi);
+  els['ura-ignored-note'].hidden = isYakuTab || !(state.uraDoraIndicators.length > 0 && !activeRiichi);
   els['ura-manual-ignored-note'].hidden = !(state.manualUraDora > 0 && !activeRiichi);
 
   // Manual steppers
   els['val-manual-dora'].textContent = String(state.manualDora);
   els['val-manual-ura'].textContent = String(state.manualUraDora);
-  els['val-manual-red'].textContent = String(state.manualRedDora === null ? autoRedCount : state.manualRedDora);
+  els['val-manual-red'].textContent = String(
+    isYakuTab
+      ? state.yakuMode.redDora
+      : state.manualRedDora === null
+      ? autoRedCount
+      : state.manualRedDora
+  );
 
   // Flags
-  const kanExists = state.melds.some((m) => m.type === 'minkan' || m.type === 'ankan');
+  const kanExists = isYakuTab ? true : state.melds.some((m) => m.type === 'minkan' || m.type === 'ankan');
   const flagDefs = [
     { key: 'riichi', label: '立直', disabled: !isMenzen },
     { key: 'doubleRiichi', label: 'ダブル立直', disabled: !isMenzen },
@@ -794,13 +919,15 @@ function renderConditionsPanel(scoreResult) {
     {
       key: state.isDealer ? 'tenhou' : 'chiihou',
       label: state.isDealer ? '天和' : '地和',
-      disabled: !state.isTsumo || !isMenzen || state.melds.length > 0,
+      disabled: isYakuTab
+        ? !state.isTsumo || !isMenzen
+        : !state.isTsumo || !isMenzen || state.melds.length > 0,
     },
   ];
 
   els['flags-grid'].innerHTML = flagDefs
     .map((f) => {
-      const checked = Boolean(state.flags[f.key]);
+      const checked = isYakuTab ? state.yakuMode.selected.has(f.key) : Boolean(state.flags[f.key]);
       return `
         <label class="flag-check ${f.disabled ? 'is-disabled' : ''}">
           <input type="checkbox" data-flag="${f.key}" ${checked ? 'checked' : ''} ${f.disabled ? 'disabled' : ''}>
@@ -961,6 +1088,8 @@ function renderScorePanel(res) {
     decompHtml = `<p style="margin:0.3rem 0 0;font-size:0.8rem;">国士無双形（${escapeHtml(WAIT_LABELS[d.waitType] || '待ち')}）</p>`;
   }
 
+  const showDecomp = d && d.form !== 'yaku_only';
+
   panel.innerHTML = `
     <div class="panel-heading">
       <span>翻・符・点数計算結果</span>
@@ -988,10 +1117,7 @@ function renderScorePanel(res) {
         </table>
       </div>
     </details>
-    <details class="detail-box">
-      <summary>採用された面子分解</summary>
-      <div class="detail-body">${decompHtml}</div>
-    </details>
+    ${showDecomp ? `<details class="detail-box"><summary>採用された面子分解</summary><div class="detail-body">${decompHtml}</div></details>` : ''}
   `;
 }
 
@@ -1271,43 +1397,275 @@ function applyScanResult() {
   els['result-panel']?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
 }
 
+function clearYakuMode() {
+  state.yakuMode.isMenzen = true;
+  state.yakuMode.selected.clear();
+  state.yakuMode.fuMode = 'auto';
+  state.yakuMode.manualFu = 30;
+  state.yakuMode.fuParts = { ...DEFAULT_FU_PARTS };
+  state.yakuMode.redDora = 0;
+  state.manualDora = 0;
+  state.manualUraDora = 0;
+  renderAll();
+}
+
+function applyYakuPreset(preset) {
+  state.yakuMode.isMenzen = Boolean(preset.isMenzen);
+  state.isTsumo = Boolean(preset.isTsumo);
+  state.yakuMode.selected = new Set(preset.yaku || []);
+  state.yakuMode.fuMode = 'auto';
+  state.yakuMode.manualFu = 30;
+  state.yakuMode.fuParts = { ...DEFAULT_FU_PARTS, ...(preset.fuParts || {}) };
+  state.manualDora = Number(preset.dora) || 0;
+  state.manualUraDora = Number(preset.ura) || 0;
+  state.yakuMode.redDora = Number(preset.red) || 0;
+  renderAll();
+}
+
+function toggleYakuId(id) {
+  const yaku = YAKU_BY_ID.get(id);
+  if (!yaku) return;
+  const selected = state.yakuMode.selected;
+
+  if (selected.has(id)) {
+    selected.delete(id);
+    if (
+      (id === 'riichi' || id === 'doubleRiichi') &&
+      !selected.has('riichi') &&
+      !selected.has('doubleRiichi')
+    ) {
+      selected.delete('ippatsu');
+    }
+    return;
+  }
+
+  if (yaku.menzenOnly && !state.yakuMode.isMenzen) return;
+  const effHan = getYakuEffectiveHan(yaku, state.yakuMode.isMenzen, state.rules);
+  if (effHan <= 0) return;
+
+  selected.add(id);
+  for (const conflictId of yaku.conflicts || []) {
+    selected.delete(conflictId);
+  }
+  if (yaku.requiresRiichi && !selected.has('riichi') && !selected.has('doubleRiichi')) {
+    selected.add('riichi');
+    selected.delete('tenhou');
+    selected.delete('chiihou');
+  }
+  if (yaku.tsumoOnly) {
+    state.isTsumo = true;
+    for (const selId of [...selected]) {
+      if (YAKU_BY_ID.get(selId)?.ronOnly) selected.delete(selId);
+    }
+  } else if (yaku.ronOnly) {
+    state.isTsumo = false;
+    for (const selId of [...selected]) {
+      if (YAKU_BY_ID.get(selId)?.tsumoOnly) selected.delete(selId);
+    }
+  }
+  if (yaku.dealerOnly) {
+    state.isDealer = true;
+    state.seatWind = 27;
+    selected.delete('chiihou');
+  } else if (yaku.childOnly && state.isDealer) {
+    state.isDealer = false;
+    state.seatWind = 28;
+    selected.delete('tenhou');
+  }
+}
+
+function renderYakuMode(scoreResult) {
+  const ym = state.yakuMode;
+
+  const menzenRadio = document.querySelector(
+    `input[name="yaku-menzen"][value="${ym.isMenzen ? 'menzen' : 'open'}"]`
+  );
+  if (menzenRadio) menzenRadio.checked = true;
+
+  // Presets
+  els['yaku-preset-bar'].innerHTML =
+    `<span class="preset-label">よく使う組み合わせ:</span>` +
+    YAKU_QUICK_PRESETS.map(
+      (p) =>
+        `<button type="button" class="preset-chip" data-yaku-preset="${escapeHtml(p.id)}">${escapeHtml(p.label)}</button>`
+    ).join('');
+
+  // Yaku chip groups
+  const renderChip = (yaku) => {
+    const effHan = getYakuEffectiveHan(yaku, ym.isMenzen, state.rules);
+    const isMenzenBlocked = Boolean(yaku.menzenOnly && !ym.isMenzen);
+    const isRuleBlocked = !isMenzenBlocked && effHan <= 0;
+    const disabled = isMenzenBlocked || isRuleBlocked;
+    const isSelected = ym.selected.has(yaku.id) && !disabled;
+    const displayName = getYakuDisplayName(yaku, {
+      isTsumo: state.isTsumo,
+      roundWind: state.roundWind,
+      seatWind: state.seatWind,
+    });
+    const hanText = yaku.yakuman
+      ? effHan >= 2
+        ? `${effHan}倍役満`
+        : '役満'
+      : isRuleBlocked
+      ? 'ルール対象外'
+      : isMenzenBlocked
+      ? '門前限定'
+      : `${effHan}翻`;
+
+    return `<button type="button" class="yaku-chip ${yaku.yakuman ? 'is-yakuman' : ''}" data-yaku-id="${escapeHtml(yaku.id)}" aria-pressed="${isSelected}" ${disabled ? 'disabled' : ''}><span>${escapeHtml(displayName)}</span><span class="yaku-chip-han">${escapeHtml(hanText)}</span></button>`;
+  };
+
+  const regularGroups = [
+    { key: '1han', title: '1翻' },
+    { key: '2han', title: '2翻' },
+    { key: '3han6han', title: '3翻・6翻' },
+  ];
+  const regularHtml = regularGroups
+    .map((g) => {
+      const items = YAKU_CATALOG.filter((y) => y.group === g.key);
+      return `
+        <div class="yaku-group-box">
+          <h3 class="yaku-group-title">${g.title}</h3>
+          <div class="yaku-group-grid">${items.map(renderChip).join('')}</div>
+        </div>
+      `;
+    })
+    .join('');
+
+  const yakumanItems = YAKU_CATALOG.filter((y) => y.group === 'yakuman');
+  const selectedYakumanCount = yakumanItems.filter((y) => ym.selected.has(y.id)).length;
+  const yakumanHtml = `
+    <details class="detail-box" id="yaku-yakuman-details" ${ym.yakumanOpen ? 'open' : ''}>
+      <summary>役満（選択時は通常役・ドラを無視）${selectedYakumanCount > 0 ? ` — ${selectedYakumanCount}件選択中` : ''}</summary>
+      <div class="detail-body">
+        <div class="yaku-group-grid">${yakumanItems.map(renderChip).join('')}</div>
+      </div>
+    </details>
+  `;
+
+  els['yaku-groups'].innerHTML = regularHtml + yakumanHtml;
+  const yakumanDetails = els['yaku-groups'].querySelector('#yaku-yakuman-details');
+  if (yakumanDetails) {
+    yakumanDetails.addEventListener('toggle', () => {
+      state.yakuMode.yakumanOpen = yakumanDetails.open;
+    });
+  }
+
+  // Fu section
+  const locked = Boolean(scoreResult.fuLockedReason);
+  els['yaku-fu-lock-note'].hidden = !locked;
+  els['yaku-fu-lock-note'].textContent = scoreResult.fuLockedReason || '';
+
+  document.querySelectorAll('input[name="yaku-fu-mode"]').forEach((inp) => {
+    inp.checked = inp.value === ym.fuMode;
+    inp.disabled = locked;
+    const pill = inp.closest('.choice-pill');
+    if (pill) pill.style.opacity = locked ? '0.42' : '1';
+  });
+
+  els['yaku-fu-auto-panel'].hidden = locked || ym.fuMode !== 'auto';
+  els['yaku-fu-manual-panel'].hidden = locked || ym.fuMode !== 'manual';
+
+  const waitRadio = document.querySelector(`input[name="yaku-fu-wait"][value="${ym.fuParts.wait}"]`);
+  if (waitRadio) waitRadio.checked = true;
+  const pairRadio = document.querySelector(`input[name="yaku-fu-pair"][value="${ym.fuParts.pair}"]`);
+  if (pairRadio) pairRadio.checked = true;
+  if (els['label-yaku-double-wind']) {
+    els['label-yaku-double-wind'].textContent = `連風牌 (+${state.rules.doubleWindPairFu}符)`;
+  }
+
+  const totalMelds = FU_MELD_STEPPERS.reduce(
+    (acc, def) => acc + (Number(ym.fuParts[def.key]) || 0),
+    0
+  );
+  els['yaku-fu-meld-count'].textContent = `${totalMelds} / 4`;
+  els['yaku-fu-steppers'].innerHTML = FU_MELD_STEPPERS.map((def) => {
+    const val = Number(ym.fuParts[def.key]) || 0;
+    return `
+      <div class="stepper-box">
+        <span class="stepper-label">${escapeHtml(def.label)}</span>
+        <div class="stepper-ctrl">
+          <button type="button" class="stepper-btn" data-fu-part="${def.key}" data-fu-delta="-1" aria-label="${escapeHtml(def.label)}を減らす" ${val <= 0 ? 'disabled' : ''}>-</button>
+          <span class="stepper-val">${val}</span>
+          <button type="button" class="stepper-btn" data-fu-part="${def.key}" data-fu-delta="1" aria-label="${escapeHtml(def.label)}を増やす" ${totalMelds >= 4 ? 'disabled' : ''}>+</button>
+        </div>
+      </div>
+    `;
+  }).join('');
+
+  els['yaku-fu-pills'].innerHTML = MANUAL_FU_OPTIONS.map(
+    (fu) =>
+      `<button type="button" class="fu-pill-btn" data-manual-fu="${fu}" aria-pressed="${ym.manualFu === fu}">${fu}符</button>`
+  ).join('');
+}
+
 function renderTabs() {
-  const isManual = state.activeTab === 'manual';
-  els['tab-manual'].setAttribute('aria-selected', String(isManual));
-  els['tab-manual'].tabIndex = isManual ? 0 : -1;
-  els['panel-manual'].hidden = !isManual;
+  const tabs = [
+    { name: 'manual', btn: els['tab-manual'], panel: els['panel-manual'] },
+    { name: 'photo', btn: els['tab-photo'], panel: els['panel-photo'] },
+    { name: 'yaku', btn: els['tab-yaku'], panel: els['panel-yaku'] },
+  ];
+  for (const t of tabs) {
+    const active = state.activeTab === t.name;
+    t.btn.setAttribute('aria-selected', String(active));
+    t.btn.tabIndex = active ? 0 : -1;
+    t.panel.hidden = !active;
+  }
 
-  els['tab-photo'].setAttribute('aria-selected', String(!isManual));
-  els['tab-photo'].tabIndex = !isManual ? 0 : -1;
-  els['panel-photo'].hidden = isManual;
+  const isYaku = state.activeTab === 'yaku';
+  if (els['hand-tray-section']) els['hand-tray-section'].hidden = isYaku;
+  if (els['preset-bar']) els['preset-bar'].hidden = isYaku;
 
-  if (isManual) stopCameraStream();
+  if (state.activeTab !== 'photo') stopCameraStream();
 }
 
 function renderAll() {
-  const scoreResult = calculateScore({
-    closedTiles: state.closedTiles,
-    winTileIndex: state.winTileIndex,
-    melds: state.melds,
-    isDealer: state.isDealer,
-    isTsumo: state.isTsumo,
-    roundWind: state.roundWind,
-    seatWind: state.seatWind,
-    doraMode: state.doraMode,
-    doraIndicators: state.doraIndicators,
-    uraDoraIndicators: state.uraDoraIndicators,
-    manualDora: state.manualDora,
-    manualUraDora: state.manualUraDora,
-    manualRedDora: state.manualRedDora,
-    flags: state.flags,
-    honba: state.honba,
-    riichiSticks: state.riichiSticks,
-    rules: state.rules,
-  });
+  const isYaku = state.activeTab === 'yaku';
+  const scoreResult = isYaku
+    ? calculateScoreFromYaku({
+        selectedYaku: [...state.yakuMode.selected],
+        isMenzen: state.yakuMode.isMenzen,
+        isDealer: state.isDealer,
+        isTsumo: state.isTsumo,
+        roundWind: state.roundWind,
+        seatWind: state.seatWind,
+        doraCount: state.manualDora,
+        uraDoraCount: state.manualUraDora,
+        redDoraCount: state.yakuMode.redDora,
+        fuMode: state.yakuMode.fuMode,
+        manualFu: state.yakuMode.manualFu,
+        fuParts: state.yakuMode.fuParts,
+        honba: state.honba,
+        riichiSticks: state.riichiSticks,
+        rules: state.rules,
+      })
+    : calculateScore({
+        closedTiles: state.closedTiles,
+        winTileIndex: state.winTileIndex,
+        melds: state.melds,
+        isDealer: state.isDealer,
+        isTsumo: state.isTsumo,
+        roundWind: state.roundWind,
+        seatWind: state.seatWind,
+        doraMode: state.doraMode,
+        doraIndicators: state.doraIndicators,
+        uraDoraIndicators: state.uraDoraIndicators,
+        manualDora: state.manualDora,
+        manualUraDora: state.manualUraDora,
+        manualRedDora: state.manualRedDora,
+        flags: state.flags,
+        honba: state.honba,
+        riichiSticks: state.riichiSticks,
+        rules: state.rules,
+      });
 
   renderTabs();
-  renderHandTray(scoreResult);
-  renderManualPicker();
+  if (isYaku) {
+    renderYakuMode(scoreResult);
+  } else {
+    renderHandTray(scoreResult);
+    renderManualPicker();
+  }
   renderConditionsPanel(scoreResult);
   renderScorePanel(scoreResult);
   renderScanner();
@@ -1395,28 +1753,111 @@ function bindEvents() {
   });
 
   // Tabs with keyboard navigation
-  const tabBtns = [els['tab-manual'], els['tab-photo']];
-  tabBtns.forEach((btn, i) => {
+  const tabDefs = [
+    { name: 'manual', btn: els['tab-manual'] },
+    { name: 'photo', btn: els['tab-photo'] },
+    { name: 'yaku', btn: els['tab-yaku'] },
+  ];
+  tabDefs.forEach(({ name, btn }, i) => {
     btn.addEventListener('click', () => {
-      state.activeTab = i === 0 ? 'manual' : 'photo';
-      renderTabs();
+      state.activeTab = name;
+      renderAll();
     });
     btn.addEventListener('keydown', (e) => {
       if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
         e.preventDefault();
-        const next = tabBtns[(i + 1) % tabBtns.length];
+        const dir = e.key === 'ArrowRight' ? 1 : -1;
+        const next = tabDefs[(i + dir + tabDefs.length) % tabDefs.length].btn;
         next.focus();
         next.click();
       } else if (e.key === 'Home') {
         e.preventDefault();
-        tabBtns[0].focus();
-        tabBtns[0].click();
+        tabDefs[0].btn.focus();
+        tabDefs[0].btn.click();
       } else if (e.key === 'End') {
         e.preventDefault();
-        tabBtns[1].focus();
-        tabBtns[1].click();
+        tabDefs[tabDefs.length - 1].btn.focus();
+        tabDefs[tabDefs.length - 1].btn.click();
       }
     });
+  });
+
+  // Yaku-selection mode events
+  document.querySelectorAll('input[name="yaku-menzen"]').forEach((inp) => {
+    inp.addEventListener('change', (e) => {
+      state.yakuMode.isMenzen = e.target.value === 'menzen';
+      if (!state.yakuMode.isMenzen) {
+        for (const selId of [...state.yakuMode.selected]) {
+          const y = YAKU_BY_ID.get(selId);
+          if (y?.menzenOnly) state.yakuMode.selected.delete(selId);
+        }
+        if (!state.yakuMode.selected.has('riichi') && !state.yakuMode.selected.has('doubleRiichi')) {
+          state.yakuMode.selected.delete('ippatsu');
+        }
+      }
+      renderAll();
+    });
+  });
+
+  els['btn-clear-yaku'].addEventListener('click', clearYakuMode);
+
+  els['yaku-preset-bar'].addEventListener('click', (e) => {
+    const btn = e.target.closest('button[data-yaku-preset]');
+    if (!btn) return;
+    const preset = YAKU_QUICK_PRESETS.find((p) => p.id === btn.dataset.yakuPreset);
+    if (preset) applyYakuPreset(preset);
+  });
+
+  els['yaku-groups'].addEventListener('click', (e) => {
+    const btn = e.target.closest('button[data-yaku-id]');
+    if (!btn || btn.disabled) return;
+    toggleYakuId(btn.dataset.yakuId);
+    renderAll();
+  });
+
+  document.querySelectorAll('input[name="yaku-fu-mode"]').forEach((inp) => {
+    inp.addEventListener('change', (e) => {
+      state.yakuMode.fuMode = e.target.value === 'manual' ? 'manual' : 'auto';
+      renderAll();
+    });
+  });
+
+  document.querySelectorAll('input[name="yaku-fu-wait"]').forEach((inp) => {
+    inp.addEventListener('change', (e) => {
+      state.yakuMode.fuParts.wait = e.target.value === 'bad' ? 'bad' : 'ryanmen';
+      renderAll();
+    });
+  });
+
+  document.querySelectorAll('input[name="yaku-fu-pair"]').forEach((inp) => {
+    inp.addEventListener('change', (e) => {
+      const val = e.target.value;
+      state.yakuMode.fuParts.pair =
+        val === 'double_wind' ? 'double_wind' : val === 'yakuhai' ? 'yakuhai' : 'none';
+      renderAll();
+    });
+  });
+
+  els['yaku-fu-steppers'].addEventListener('click', (e) => {
+    const btn = e.target.closest('button[data-fu-part]');
+    if (!btn || btn.disabled) return;
+    const key = btn.dataset.fuPart;
+    const delta = Number(btn.dataset.fuDelta);
+    const curr = Number(state.yakuMode.fuParts[key]) || 0;
+    const totalMelds = FU_MELD_STEPPERS.reduce(
+      (acc, def) => acc + (Number(state.yakuMode.fuParts[def.key]) || 0),
+      0
+    );
+    if (delta > 0 && totalMelds >= 4) return;
+    state.yakuMode.fuParts[key] = Math.max(0, Math.min(4, curr + delta));
+    renderAll();
+  });
+
+  els['yaku-fu-pills'].addEventListener('click', (e) => {
+    const btn = e.target.closest('button[data-manual-fu]');
+    if (!btn) return;
+    state.yakuMode.manualFu = Number(btn.dataset.manualFu) || 30;
+    renderAll();
   });
 
   // Target pills
@@ -1590,9 +2031,11 @@ function bindEvents() {
       if (state.isDealer) {
         state.seatWind = 27;
         state.flags.chiihou = false;
+        state.yakuMode.selected.delete('chiihou');
       } else {
         if (state.seatWind === 27) state.seatWind = 28;
         state.flags.tenhou = false;
+        state.yakuMode.selected.delete('tenhou');
       }
       renderAll();
     });
@@ -1601,6 +2044,11 @@ function bindEvents() {
   document.querySelectorAll('input[name="win-type"]').forEach((inp) => {
     inp.addEventListener('change', (e) => {
       state.isTsumo = e.target.value === 'tsumo';
+      for (const selId of [...state.yakuMode.selected]) {
+        const y = YAKU_BY_ID.get(selId);
+        if (!state.isTsumo && y?.tsumoOnly) state.yakuMode.selected.delete(selId);
+        if (state.isTsumo && y?.ronOnly) state.yakuMode.selected.delete(selId);
+      }
       renderAll();
     });
   });
@@ -1652,7 +2100,15 @@ function bindEvents() {
   els['ura-ind-list'].addEventListener('click', handleIndDelete);
 
   const enableRiichi = () => {
-    state.flags.riichi = true;
+    if (state.activeTab === 'yaku') {
+      state.yakuMode.isMenzen = true;
+      state.yakuMode.selected.delete('doubleRiichi');
+      state.yakuMode.selected.delete('tenhou');
+      state.yakuMode.selected.delete('chiihou');
+      state.yakuMode.selected.add('riichi');
+    } else {
+      state.flags.riichi = true;
+    }
     renderAll();
   };
   els['btn-enable-riichi-from-ura'].addEventListener('click', enableRiichi);
@@ -1668,11 +2124,15 @@ function bindEvents() {
       } else if (target === 'ura') {
         state.manualUraDora = Math.max(0, Math.min(20, state.manualUraDora + delta));
       } else if (target === 'red') {
-        const autoRed =
-          state.closedTiles.filter((t) => t.isRed).length +
-          state.melds.flatMap((m) => m.tiles).filter((t) => t.isRed).length;
-        const curr = state.manualRedDora === null ? autoRed : state.manualRedDora;
-        state.manualRedDora = Math.max(0, Math.min(4, curr + delta));
+        if (state.activeTab === 'yaku') {
+          state.yakuMode.redDora = Math.max(0, Math.min(4, state.yakuMode.redDora + delta));
+        } else {
+          const autoRed =
+            state.closedTiles.filter((t) => t.isRed).length +
+            state.melds.flatMap((m) => m.tiles).filter((t) => t.isRed).length;
+          const curr = state.manualRedDora === null ? autoRed : state.manualRedDora;
+          state.manualRedDora = Math.max(0, Math.min(4, curr + delta));
+        }
       }
       renderAll();
     });
@@ -1683,6 +2143,11 @@ function bindEvents() {
     const inp = e.target;
     if (!(inp instanceof HTMLInputElement) || !inp.dataset.flag) return;
     const key = inp.dataset.flag;
+    if (state.activeTab === 'yaku') {
+      toggleYakuId(key);
+      renderAll();
+      return;
+    }
     state.flags[key] = inp.checked;
     if (key === 'riichi' && inp.checked) state.flags.doubleRiichi = false;
     if (key === 'doubleRiichi' && inp.checked) state.flags.riichi = false;

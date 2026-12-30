@@ -1,6 +1,6 @@
 # 麻雀 点数計算 — 翻・符カリキュレーター
 
-写真撮影・画像アップロード、または視覚的な牌入力から、日本式リーチ麻雀の**翻・符・役・点数**を即座に計算できる Web アプリです。
+写真撮影・画像アップロード、牌入力、または**役・符の選択**だけで、日本式リーチ麻雀の**翻・符・役・点数**を即座に計算できる Web アプリです。
 
 - **公開ページ (GitHub Pages)**: http://studyquest.me/mahjong-score-app/
 
@@ -24,6 +24,11 @@
   - 検出結果の確認ストリップで元画像の切り抜きと認識牌を並べて確認・修正可能
   - ルール設定から任意の Gemini API キーを設定し、Gemini Vision API モード（`gemini-helium`）へ切り替え可能（未設定・失敗時はオフライン認識に自動フォールバック）
 
+- **役選択で計算（手牌入力なし）**
+  - 門前／副露・親／子・ツモ／ロンと役チップを選ぶだけで翻・符・点数を即時算出（排他役・一発の立直連動・役満切替・固定符の自動適用に対応）
+  - 符は「内訳から自動計算（待ち形・雀頭・刻子/槓子の数）」または「符を直接指定（20〜110符）」から選択可能
+  - ドラ・裏ドラ・赤ドラは枚数指定で即時加算（裏ドラは立直OFF時に注意表示＋ワンクリックON）
+
 ## ファイル構成
 
 - `index.html` — アプリ本体（GitHub Pages 公開エントリーポイント）
@@ -33,7 +38,7 @@
 - `src/photo-scanner.js` — オフライン2D画像認識・サンプル写真生成・任意 Gemini Vision 連携
 - `src/app.js` — UI コントローラー
 - `src/styles.css` — レスポンシブ／テーマ対応スタイルシート
-- `tests/mahjong-engine.test.mjs` — Node 組み込みテスト（49件）
+- `tests/mahjong-engine.test.mjs` — Node 組み込みテスト（61件）
 - `scripts/build-standalone.mjs` — 単一HTMLバンドル生成スクリプト
 - `dist/mahjong-score-calculator.html` — ビルド済み単一HTMLファイル
 
@@ -42,6 +47,6 @@
 Node.js 環境で以下を実行できます（外部依存なし）。
 
 ```bash
-npm test   # 単体テスト（49件）
+npm test   # 単体テスト（61件）
 npm run build  # dist/mahjong-score-calculator.html を再生成
 ```
