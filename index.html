@@ -126,12 +126,18 @@
                 <div class="scanner-controls">
                   <div class="dropzone" id="dropzone">
                     <div class="dropzone-actions">
-                      <button type="button" id="btn-select-photo" class="btn btn-primary">写真を選択 / カメラ撮影</button>
+                      <span class="file-trigger-wrap">
+                        <input type="file" id="photo-gallery-input" class="visually-hidden" accept="image/*">
+                        <label for="photo-gallery-input" id="btn-select-gallery" class="btn btn-primary file-trigger-label">ギャラリーから写真を選択</label>
+                      </span>
+                      <span class="file-trigger-wrap">
+                        <input type="file" id="photo-camera-input" class="visually-hidden" accept="image/*" capture="environment">
+                        <label for="photo-camera-input" id="btn-select-camera" class="btn file-trigger-label">カメラで撮影</label>
+                      </span>
                       <button type="button" id="btn-open-camera" class="btn">ライブカメラ起動</button>
                     </div>
-                    <input type="file" id="photo-file-input" class="file-input-hidden" accept="image/*" capture="environment">
                     <p style="margin:0;font-size:0.75rem;color:var(--muted-foreground);">
-                      画像をドラッグ＆ドロップ、またはスマホカメラで撮影。内蔵オフライン認識で動作します（ルール設定で Gemini Vision API 切替可）。
+                      スマホのギャラリーから選択、カメラで撮影、または画像をドラッグ＆ドロップ。内蔵オフライン認識で動作します（ルール設定で Gemini Vision API 切替可）。
                     </p>
                   </div>
 
@@ -171,7 +177,7 @@
                     <button type="button" id="btn-rescan" class="btn btn-sm">再解析</button>
                   </div>
 
-                  <p id="scan-status" class="inline-feedback" hidden></p>
+                  <p id="scan-status" class="inline-feedback" role="status" aria-live="polite" hidden></p>
 
                   <div id="scan-preview-section" class="scan-preview-section" hidden>
                     <p style="margin:0;font-size:0.74rem;color:var(--muted-foreground);">画像上をドラッグすると、囲んだ範囲だけを再解析できます（手牌だけ抜粋したい場合に便利です）。</p>

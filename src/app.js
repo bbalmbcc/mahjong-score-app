@@ -328,8 +328,10 @@ function cacheElements() {
     'btn-apply-mpsz',
     'mpsz-feedback',
     'dropzone',
-    'photo-file-input',
-    'btn-select-photo',
+    'photo-gallery-input',
+    'photo-camera-input',
+    'btn-select-gallery',
+    'btn-select-camera',
     'btn-open-camera',
     'sample-photo-row',
     'camera-box',
@@ -1192,8 +1194,12 @@ function renderScanner() {
     statusEl.hidden = true;
   }
 
-  const hasResult = Boolean(state.scanResult && state.scanResult.slots.length > 0);
+  const hasResult = Boolean(state.scanResult);
+  const slotCount = hasResult ? state.scanResult.slots.length : 0;
   els['scan-preview-section'].hidden = !hasResult;
+  if (els['btn-apply-scan']) {
+    els['btn-apply-scan'].disabled = slotCount === 0;
+  }
   if (!hasResult) return;
 
   redrawScannerCanvas();
@@ -1321,9 +1327,14 @@ async function runScanOnCanvas(sourceCanvas, label = '') {
     notes.push('牌が横向きに写っている場合は「90°回転」を押してください');
   }
   const prefix = state.useGeminiVision && state.geminiApiKey ? `${state.scanStatusMsg} ／ ` : '';
-  const rowNote = result.meta?.rows > 1 ? `（${result.meta.rows}段）` : '';
-  state.scanStatusMsg = `${prefix}${label ? `${label}から ` : ''}${result.slots.length}枚を検出しました${rowNote}${notes.length > 0 ? `（${notes.join('／')}）` : '（下のストリップで確認・修正できます）'}`;
-  state.scanStatusKind = 'ok';
+  if (result.slots.length === 0) {
+    state.scanStatusMsg = `${prefix}牌を検出できませんでした。画像上をドラッグして手牌の範囲を囲むか、「90°回転」や「検出枚数」の指定をお試しください。`;
+    state.scanStatusKind = 'error';
+  } else {
+    const rowNote = result.meta?.rows > 1 ? `（${result.meta.rows}段）` : '';
+    state.scanStatusMsg = `${prefix}${label ? `${label}から ` : ''}${result.slots.length}枚を検出しました${rowNote}${notes.length > 0 ? `（${notes.join('／')}）` : '（下のストリップで確認・修正できます）'}`;
+    state.scanStatusKind = 'ok';
+  }
   renderScanner();
 }
 
@@ -1342,33 +1353,71 @@ function rotateScanSource90() {
 }
 
 function loadImageFile(file) {
-  if (!file || !file.type.startsWith('image/')) {
+  const isImage =
+    Boolean(file) &&
+    (file.type.startsWith('image/') ||
+      !file.type ||
+      /\.(jpe?g|png|webp|gif|bmp|avif|heic|heif)$/i.test(file.name || ''));
+  if (!isImage) {
     state.scanStatusMsg = '画像ファイル（JPG/PNG/WebPなど）を選択してください';
     state.scanStatusKind = 'error';
     renderScanner();
     return;
   }
-  const reader = new FileReader();
-  reader.onload = () => {
-    const img = new Image();
-    img.onload = () => {
-      const c = document.createElement('canvas');
-      const maxDim = 1024;
-      const sc = Math.max(img.width, img.height) > maxDim ? maxDim / Math.max(img.width, img.height) : 1;
-      c.width = Math.max(60, Math.round(img.width * sc));
-      c.height = Math.max(60, Math.round(img.height * sc));
-      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-      state.scanCropRect = null;
-      runScanOnCanvas(c, file.name);
+
+  const handleLoadedImage = (img, revokeUrl = null) => {
+    const iw = img.naturalWidth || img.width;
+    const ih = img.naturalHeight || img.height;
+    if (!iw || !ih) {
+      if (revokeUrl) URL.revokeObjectURL(revokeUrl);
+      state.scanStatusMsg = '画像の読み込みに失敗しました';
+      state.scanStatusKind = 'error';
+      renderScanner();
+      return;
+    }
+    const c = document.createElement('canvas');
+    const maxDim = 1024;
+    const sc = Math.max(iw, ih) > maxDim ? maxDim / Math.max(iw, ih) : 1;
+    c.width = Math.max(60, Math.round(iw * sc));
+    c.height = Math.max(60, Math.round(ih * sc));
+    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+    if (revokeUrl) URL.revokeObjectURL(revokeUrl);
+    state.scanCropRect = null;
+    runScanOnCanvas(c, file.name || '選択画像');
+  };
+
+  const loadViaFileReader = () => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = () => handleLoadedImage(img);
+      img.onerror = () => {
+        state.scanStatusMsg = '画像の読み込みに失敗しました（対応していない形式の可能性があります）';
+        state.scanStatusKind = 'error';
+        renderScanner();
+      };
+      img.src = reader.result;
     };
-    img.onerror = () => {
+    reader.onerror = () => {
       state.scanStatusMsg = '画像の読み込みに失敗しました';
       state.scanStatusKind = 'error';
       renderScanner();
     };
-    img.src = reader.result;
+    reader.readAsDataURL(file);
   };
-  reader.readAsDataURL(file);
+
+  if (typeof URL !== 'undefined' && typeof URL.createObjectURL === 'function') {
+    const objectUrl = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => handleLoadedImage(img, objectUrl);
+    img.onerror = () => {
+      URL.revokeObjectURL(objectUrl);
+      loadViaFileReader();
+    };
+    img.src = objectUrl;
+  } else {
+    loadViaFileReader();
+  }
 }
 
 function stopCameraStream() {
@@ -1382,7 +1431,7 @@ function stopCameraStream() {
 
 async function openCamera() {
   if (!navigator.mediaDevices?.getUserMedia) {
-    state.scanStatusMsg = 'このブラウザではライブカメラが利用できません。「写真を選択 / カメラ撮影」をご利用ください。';
+    state.scanStatusMsg = 'このブラウザではライブカメラが利用できません。「ギャラリーから写真を選択」または「カメラで撮影」をご利用ください。';
     state.scanStatusKind = 'error';
     renderScanner();
     return;
@@ -1400,7 +1449,7 @@ async function openCamera() {
     state.scanStatusKind = 'normal';
     renderScanner();
   } catch {
-    state.scanStatusMsg = 'カメラ起動が拒否または利用不可です。「写真を選択 / カメラ撮影」やサンプル写真をお試しください。';
+    state.scanStatusMsg = 'カメラ起動が拒否または利用不可です。「ギャラリーから写真を選択」や「カメラで撮影」、サンプル写真をお試しください。';
     state.scanStatusKind = 'error';
     renderScanner();
   }
@@ -2087,13 +2136,14 @@ function bindEvents() {
     }
   });
 
-  // Photo scanner
-  els['btn-select-photo'].addEventListener('click', () => els['photo-file-input'].click());
-  els['photo-file-input'].addEventListener('change', (e) => {
+  // Photo scanner (separate gallery picker and camera capture inputs)
+  const handleFileChange = (e) => {
     const file = e.target.files?.[0];
     if (file) loadImageFile(file);
     e.target.value = '';
-  });
+  };
+  els['photo-gallery-input'].addEventListener('change', handleFileChange);
+  els['photo-camera-input'].addEventListener('change', handleFileChange);
 
   const dz = els['dropzone'];
   dz.addEventListener('dragover', (e) => {

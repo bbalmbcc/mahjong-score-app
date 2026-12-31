@@ -728,6 +728,43 @@ p, li {
   margin-bottom: 0.45rem;
 }
 
+.visually-hidden {
+  position: absolute;
+  clip-path: inset(50%);
+  overflow: hidden;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  border: 0;
+  white-space: nowrap;
+}
+
+.file-trigger-wrap {
+  position: relative;
+  display: inline-flex;
+}
+
+.file-trigger-label {
+  cursor: pointer;
+  user-select: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.file-trigger-wrap:has(> input:focus-visible) .file-trigger-label {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+@media (pointer: coarse) {
+  .dropzone-actions .btn,
+  .file-trigger-label {
+    min-height: 44px;
+  }
+}
+
 .file-input-hidden {
   position: absolute;
   width: 1px;
@@ -2181,12 +2218,18 @@ dialog.glossary-dialog {
                 <div class="scanner-controls">
                   <div class="dropzone" id="dropzone">
                     <div class="dropzone-actions">
-                      <button type="button" id="btn-select-photo" class="btn btn-primary">写真を選択 / カメラ撮影</button>
+                      <span class="file-trigger-wrap">
+                        <input type="file" id="photo-gallery-input" class="visually-hidden" accept="image/*">
+                        <label for="photo-gallery-input" id="btn-select-gallery" class="btn btn-primary file-trigger-label">ギャラリーから写真を選択</label>
+                      </span>
+                      <span class="file-trigger-wrap">
+                        <input type="file" id="photo-camera-input" class="visually-hidden" accept="image/*" capture="environment">
+                        <label for="photo-camera-input" id="btn-select-camera" class="btn file-trigger-label">カメラで撮影</label>
+                      </span>
                       <button type="button" id="btn-open-camera" class="btn">ライブカメラ起動</button>
                     </div>
-                    <input type="file" id="photo-file-input" class="file-input-hidden" accept="image/*" capture="environment">
                     <p style="margin:0;font-size:0.75rem;color:var(--muted-foreground);">
-                      画像をドラッグ＆ドロップ、またはスマホカメラで撮影。内蔵オフライン認識で動作します（ルール設定で Gemini Vision API 切替可）。
+                      スマホのギャラリーから選択、カメラで撮影、または画像をドラッグ＆ドロップ。内蔵オフライン認識で動作します（ルール設定で Gemini Vision API 切替可）。
                     </p>
                   </div>
 
@@ -2226,7 +2269,7 @@ dialog.glossary-dialog {
                     <button type="button" id="btn-rescan" class="btn btn-sm">再解析</button>
                   </div>
 
-                  <p id="scan-status" class="inline-feedback" hidden></p>
+                  <p id="scan-status" class="inline-feedback" role="status" aria-live="polite" hidden></p>
 
                   <div id="scan-preview-section" class="scan-preview-section" hidden>
                     <p style="margin:0;font-size:0.74rem;color:var(--muted-foreground);">画像上をドラッグすると、囲んだ範囲だけを再解析できます（手牌だけ抜粋したい場合に便利です）。</p>
@@ -5744,30 +5787,180 @@ const SAMPLE_PHOTO_PRESETS = [
   },
 ];
 
+const DEFAULT_THRESHOLDS = { minLuma: 138, maxSat: 0.30, hasMat: false };
+
 function lumaOf(r, g, b) {
   return 0.299 * r + 0.587 * g + 0.114 * b;
 }
 
 function isMatColor(r, g, b) {
-  const isGreenFelt = g - r > 16 && g - b > 6;
-  // 暗い紺色の筒子インク（b<95）を青いマットと誤判定しないよう明度・彩度条件を厳密化
-  const isBlueFelt = b > 105 && b - r > 38 && b - g > 22;
-  return isGreenFelt || isBlueFelt;
-}
-
-function isIvoryPixel(r, g, b) {
   const mx = Math.max(r, g, b);
   const mn = Math.min(r, g, b);
   const l = lumaOf(r, g, b);
   const sat = mx > 0 ? (mx - mn) / mx : 0;
-  return l > 138 && sat < 0.30 && !isMatColor(r, g, b);
+  // 明るい白牌への緑マット反射（低彩度）をマット色と誤判定しないよう彩度・明度条件を付与
+  const isGreenFelt =
+    (g - r > 18 && g - b > 6 && (sat >= 0.22 || l < 130)) ||
+    (l < 115 && g - r > 12 && g - b > 4);
+  // 暗い紺色の筒子インク（b<95）を青いマットと誤判定しないよう明度・彩度条件を厳密化
+  const isBlueFelt = b > 105 && b - r > 38 && b - g > 22 && sat >= 0.24;
+  return isGreenFelt || isBlueFelt;
+}
+
+function computeAdaptiveThresholds(data, fullW, fullH, bounds = null) {
+  const x0 = bounds ? Math.max(0, bounds.x0) : 0;
+  const y0 = bounds ? Math.max(0, bounds.y0) : 0;
+  const x1 = bounds ? Math.min(fullW, bounds.x1) : fullW;
+  const y1 = bounds ? Math.min(fullH, bounds.y1) : fullH;
+  const step = Math.max(2, Math.floor(Math.min(x1 - x0, y1 - y0) / 160));
+  const lumas = [];
+  const warmSats = [];
+  let matCnt = 0;
+  let tot = 0;
+
+  for (let y = y0; y < y1; y += step) {
+    for (let x = x0; x < x1; x += step) {
+      const p = (y * fullW + x) * 4;
+      const r = data[p];
+      const g = data[p + 1];
+      const b = data[p + 2];
+      tot++;
+      if (isMatColor(r, g, b)) {
+        matCnt++;
+        continue;
+      }
+      const mx = Math.max(r, g, b);
+      const mn = Math.min(r, g, b);
+      const sat = mx > 0 ? (mx - mn) / mx : 0;
+      const l = lumaOf(r, g, b);
+      if (sat < 0.36) lumas.push(l);
+      if (l > 135 && sat < 0.52 && r >= g - 8 && g >= b - 12) {
+        warmSats.push(sat);
+      }
+    }
+  }
+
+  const hasMat = matCnt / Math.max(1, tot) >= 0.06;
+  if (lumas.length < 20) {
+    return { minLuma: 110, maxSat: 0.48, hasMat };
+  }
+
+  lumas.sort((a, b) => a - b);
+  const p92 = lumas[Math.min(lumas.length - 1, Math.floor(lumas.length * 0.92))];
+  const neutralShare =
+    warmSats.length > 0 ? warmSats.filter((s) => s < 0.30).length / warmSats.length : 1;
+
+  // 明るい中性光の写真は既存しきい値を維持して精度回帰を防ぐ
+  if (p92 >= 195 && neutralShare >= 0.20) {
+    return { minLuma: 138, maxSat: 0.30, hasMat };
+  }
+
+  const minLuma = Math.max(76, Math.min(138, p92 * 0.65));
+  let maxSat;
+  if (neutralShare < 0.20 && warmSats.length > 0) {
+    warmSats.sort((a, b) => a - b);
+    maxSat = Math.max(0.32, Math.min(0.46, warmSats[Math.floor(warmSats.length / 2)] + 0.08));
+  } else {
+    maxSat = p92 < 160 ? 0.35 : 0.32;
+  }
+  return { minLuma, maxSat, hasMat };
+}
+
+function isIvoryPixel(r, g, b, th = DEFAULT_THRESHOLDS) {
+  if (isMatColor(r, g, b)) return false;
+  const mx = Math.max(r, g, b);
+  const mn = Math.min(r, g, b);
+  const l = lumaOf(r, g, b);
+  const sat = mx > 0 ? (mx - mn) / mx : 0;
+  return l > th.minLuma && sat < th.maxSat;
+}
+
+function isRedTileInk(r, g, b, th = DEFAULT_THRESHOLDS) {
+  if (isMatColor(r, g, b)) return false;
+  const l = lumaOf(r, g, b);
+  return (
+    r > Math.max(105, th.minLuma * 0.90) &&
+    r - g > 36 &&
+    r - b > 20 &&
+    l > Math.max(60, th.minLuma * 0.50)
+  );
+}
+
+function isTileFacePixel(r, g, b, th = DEFAULT_THRESHOLDS) {
+  return isIvoryPixel(r, g, b, th) || isRedTileInk(r, g, b, th);
+}
+
+function isYellowBackLip(r, g, b) {
+  return r > 130 && g > 125 && Math.min(r, g) - b > 28 && r < 235;
+}
+
+function downsampleTileCanvasToRgba(
+  tileCanvas,
+  cropX = 0.10,
+  cropY = 0.07,
+  cropW = 0.80,
+  cropH = 0.84
+) {
+  const ctx = tileCanvas.getContext('2d', { willReadFrequently: true });
+  const w = tileCanvas.width;
+  const h = tileCanvas.height;
+  const data = ctx.getImageData(0, 0, w, h).data;
+
+  const sx0 = w * cropX;
+  const sy0 = h * cropY;
+  const sw = Math.max(4, w * cropW);
+  const sh = Math.max(4, h * cropH);
+  const scaleX = sw / FEAT_W;
+  const scaleY = sh / FEAT_H;
+  const radX = Math.max(1, scaleX);
+  const radY = Math.max(1, scaleY);
+
+  const out = new Float32Array(FEAT_W * FEAT_H * 3);
+  for (let oy = 0; oy < FEAT_H; oy++) {
+    const cy = sy0 + (oy + 0.5) * scaleY;
+    const y0 = Math.max(0, Math.floor(cy - radY));
+    const y1 = Math.min(h - 1, Math.ceil(cy + radY));
+    for (let ox = 0; ox < FEAT_W; ox++) {
+      const cx = sx0 + (ox + 0.5) * scaleX;
+      const x0 = Math.max(0, Math.floor(cx - radX));
+      const x1 = Math.min(w - 1, Math.ceil(cx + radX));
+      let sr = 0;
+      let sg = 0;
+      let sb = 0;
+      let swt = 0;
+      for (let y = y0; y <= y1; y++) {
+        const wy = Math.max(0, 1 - Math.abs(y + 0.5 - cy) / radY);
+        if (wy <= 0) continue;
+        const rowOff = y * w;
+        for (let x = x0; x <= x1; x++) {
+          const wx = Math.max(0, 1 - Math.abs(x + 0.5 - cx) / radX);
+          if (wx <= 0) continue;
+          const wt = wx * wy;
+          const p = (rowOff + x) * 4;
+          sr += data[p] * wt;
+          sg += data[p + 1] * wt;
+          sb += data[p + 2] * wt;
+          swt += wt;
+        }
+      }
+      const oi = (oy * FEAT_W + ox) * 3;
+      if (swt > 0) {
+        out[oi] = sr / swt;
+        out[oi + 1] = sg / swt;
+        out[oi + 2] = sb / swt;
+      } else {
+        out[oi] = 255;
+        out[oi + 1] = 252;
+        out[oi + 2] = 245;
+      }
+    }
+  }
+  return out;
 }
 
 function extractDualFeatures(canvas) {
-  const ctx = canvas.getContext('2d', { willReadFrequently: true });
-  const { width, height } = canvas;
-  const data = ctx.getImageData(0, 0, width, height).data;
-  const n = width * height;
+  const rgb = downsampleTileCanvasToRgba(canvas, 0.10, 0.07, 0.80, 0.84);
+  const n = FEAT_W * FEAT_H;
 
   const rs = new Float32Array(n);
   const gs = new Float32Array(n);
@@ -5775,10 +5968,10 @@ function extractDualFeatures(canvas) {
   const lumas = new Float32Array(n);
 
   for (let i = 0; i < n; i++) {
-    const p = i * 4;
-    const r = data[p];
-    const g = data[p + 1];
-    const b = data[p + 2];
+    const p = i * 3;
+    const r = rgb[p];
+    const g = rgb[p + 1];
+    const b = rgb[p + 2];
     rs[i] = r;
     gs[i] = g;
     bs[i] = b;
@@ -5900,15 +6093,7 @@ function getDigitalProtos() {
     fctx.fillRect(0, 0, 60, 82);
     drawTileOnCanvas(fctx, id, isRed, 0, 0, 60, 82);
 
-    const small = document.createElement('canvas');
-    small.width = FEAT_W;
-    small.height = FEAT_H;
-    const sctx = small.getContext('2d', { willReadFrequently: true });
-    sctx.fillStyle = '#fffcf5';
-    sctx.fillRect(0, 0, FEAT_W, FEAT_H);
-    sctx.drawImage(full, 60 * 0.10, 82 * 0.09, 60 * 0.80, 82 * 0.82, 0, 0, FEAT_W, FEAT_H);
-
-    return { id, isRed, source: 'digital', feat: extractDualFeatures(small) };
+    return { id, isRed, source: 'digital', feat: extractDualFeatures(full) };
   });
   return cachedDigitalProtos;
 }
@@ -5974,33 +6159,11 @@ function znccShift(a, b, w, h, dx, dy) {
 }
 
 function classifyTileCanvas(tileCanvas) {
-  const small = document.createElement('canvas');
-  small.width = FEAT_W;
-  small.height = FEAT_H;
-  const sctx = small.getContext('2d', { willReadFrequently: true });
-  sctx.fillStyle = '#fffcf5';
-  sctx.fillRect(0, 0, FEAT_W, FEAT_H);
-
-  // 牌の縁の影・余白をトリミングして正規化
-  const tw = tileCanvas.width;
-  const th = tileCanvas.height;
-  sctx.drawImage(
-    tileCanvas,
-    tw * 0.10,
-    th * 0.09,
-    Math.max(4, tw * 0.80),
-    Math.max(4, th * 0.82),
-    0,
-    0,
-    FEAT_W,
-    FEAT_H
-  );
-
-  const sample = extractDualFeatures(small);
+  const sample = extractDualFeatures(tileCanvas);
 
   // 物理の無地「白（id=31）」判定（低コントラスト＋インクほぼゼロ）
   if (sample.dyn < 36 && sample.inkMean < 0.045) {
-    return {
+    const whiteRes = {
       best: { id: 31, isRed: false },
       top3: [
         { id: 31, isRed: false, score: 0.99 },
@@ -6008,11 +6171,14 @@ function classifyTileCanvas(tileCanvas) {
         { id: 27, isRed: false, score: 0.1 },
       ],
       confidence: 0.98,
+      topScore: 0.99,
     };
+    return { phys: whiteRes, dig: whiteRes, isBlankWhite: true };
   }
 
   const allProtos = [...getPhysicalProtos(), ...getDigitalProtos()];
-  const bestByKey = new Map();
+  const physByKey = new Map();
+  const digByKey = new Map();
 
   for (const proto of allProtos) {
     // 物理の無地「白」は上の早期判定で処理済み
@@ -6023,8 +6189,8 @@ function classifyTileCanvas(tileCanvas) {
     const useGreenBonus =
       proto.source === 'digital' && sample.greenMean > 0.04 && pfeat.greenMean > 0.04;
 
-    for (let dy = -1; dy <= 1; dy++) {
-      for (let dx = -1; dx <= 1; dx++) {
+    for (let dy = -2; dy <= 2; dy++) {
+      for (let dx = -2; dx <= 2; dx++) {
         const zInk = znccShift(sample.ink, pfeat.ink, FEAT_W, FEAT_H, dx, dy);
         const cInk = cosineShift(sample.ink, pfeat.ink, FEAT_W, FEAT_H, dx, dy);
         const cRed = cosineShift(sample.red, pfeat.red, FEAT_W, FEAT_H, dx, dy);
@@ -6043,48 +6209,67 @@ function classifyTileCanvas(tileCanvas) {
     }
 
     const key = `${proto.id}:${proto.isRed ? 1 : 0}`;
-    const prev = bestByKey.get(key);
+    const targetMap = proto.source === 'digital' ? digByKey : physByKey;
+    const prev = targetMap.get(key);
     if (!prev || bestScore > prev.score) {
-      bestByKey.set(key, { id: proto.id, isRed: proto.isRed, score: bestScore });
+      targetMap.set(key, { id: proto.id, isRed: proto.isRed, score: bestScore });
     }
   }
 
-  const scored = [...bestByKey.values()].sort((a, b) => b.score - a.score);
-  const top1 = scored[0];
-  const top2 = scored[1] || { score: 0 };
-  const margin = Math.max(0, top1.score - top2.score);
-  const conf = Math.max(0.18, Math.min(0.99, 0.56 + top1.score * 0.34 + margin * 0.72));
+  const finalizeRank = (map) => {
+    const scored = [...map.values()].sort((a, b) => b.score - a.score);
+    const top1 = scored[0] || { id: 31, isRed: false, score: 0 };
+    const top2 = scored[1] || { score: 0 };
+    const margin = Math.max(0, top1.score - top2.score);
+    const conf = Math.max(0.18, Math.min(0.99, 0.56 + top1.score * 0.34 + margin * 0.72));
+    return {
+      best: { id: top1.id, isRed: top1.isRed },
+      top3: scored
+        .slice(0, 3)
+        .map((s) => ({ id: s.id, isRed: s.isRed, score: Number(s.score.toFixed(3)) })),
+      confidence: Number(conf.toFixed(2)),
+      topScore: top1.score,
+    };
+  };
 
   return {
-    best: { id: top1.id, isRed: top1.isRed },
-    top3: scored
-      .slice(0, 3)
-      .map((s) => ({ id: s.id, isRed: s.isRed, score: Number(s.score.toFixed(3)) })),
-    confidence: Number(conf.toFixed(2)),
+    phys: finalizeRank(physByKey),
+    dig: finalizeRank(digByKey),
+    isBlankWhite: false,
   };
 }
 
 /**
- * 連結成分＋近接水平統合による牌領域検出（単一行・複数行・アガリ牌分離・背景ノイズ除外に対応）
+ * 連結成分＋近接水平統合による牌領域検出（単一行・複数行・アガリ牌分離・背景スラブ除外に対応）
  */
-function detectTileRegion(imgData, w, h) {
+function detectTileRegion(imgData, fullW, fullH, bounds = null, overrideTh = null) {
   const data = imgData.data;
-  const S = Math.max(2, Math.round(w / 120));
-  const gw = Math.max(10, Math.floor(w / S));
-  const gh = Math.max(10, Math.floor(h / S));
+  const cx0 = bounds ? Math.max(0, Math.min(fullW - 1, bounds.x0)) : 0;
+  const cy0 = bounds ? Math.max(0, Math.min(fullH - 1, bounds.y0)) : 0;
+  const cx1 = bounds ? Math.max(cx0 + 1, Math.min(fullW, bounds.x1)) : fullW;
+  const cy1 = bounds ? Math.max(cy0 + 1, Math.min(fullH, bounds.y1)) : fullH;
+  const cw = cx1 - cx0;
+  const ch = cy1 - cy0;
+  const th = overrideTh || computeAdaptiveThresholds(data, fullW, fullH, { x0: cx0, y0: cy0, x1: cx1, y1: cy1 });
+
+  const S = Math.max(2, Math.round(cw / 120));
+  const gw = Math.max(10, Math.floor(cw / S));
+  const gh = Math.max(10, Math.floor(ch / S));
   const grid = new Uint8Array(gw * gh);
 
   for (let gy = 0; gy < gh; gy++) {
     for (let gx = 0; gx < gw; gx++) {
       let hits = 0;
-      const sy0 = gy * S;
-      const sx0 = gx * S;
-      for (let dy = 0; dy < S; dy += Math.max(1, Math.floor(S / 2))) {
-        const y = Math.min(h - 1, sy0 + dy);
-        for (let dx = 0; dx < S; dx += Math.max(1, Math.floor(S / 2))) {
-          const x = Math.min(w - 1, sx0 + dx);
-          const p = (y * w + x) * 4;
-          if (isIvoryPixel(data[p], data[p + 1], data[p + 2])) hits++;
+      const sy0 = cy0 + gy * S;
+      const sx0 = cx0 + gx * S;
+      const step = Math.max(1, Math.floor(S / 2));
+      for (let dy = 0; dy < S; dy += step) {
+        const y = Math.min(cy1 - 1, sy0 + dy);
+        for (let dx = 0; dx < S; dx += step) {
+          const x = Math.min(cx1 - 1, sx0 + dx);
+          const p = (y * fullW + x) * 4;
+          // 領域検出グリッドは象牙色のみ使い、ピンク枠等の誤統合を防ぐ
+          if (isIvoryPixel(data[p], data[p + 1], data[p + 2], th)) hits++;
         }
       }
       if (hits >= 2) grid[gy * gw + gx] = 1;
@@ -6132,7 +6317,13 @@ function detectTileRegion(imgData, w, h) {
   // 4近傍 BFS で連結成分を抽出
   const vis = new Uint8Array(gw * gh);
   const comps = [];
-  const minArea = gw * gh * 0.004;
+  const minArea = gw * gh * (th.hasMat ? 0.0012 : 0.004);
+  const dirs = [
+    [1, 0],
+    [-1, 0],
+    [0, 1],
+    [0, -1],
+  ];
 
   for (let y = 0; y < gh; y++) {
     for (let x = 0; x < gw; x++) {
@@ -6146,24 +6337,22 @@ function detectTileRegion(imgData, w, h) {
       let maxx = x;
       let miny = y;
       let maxy = y;
-      let touchesEdge = false;
+      const edgeSides = new Set();
 
       while (head < qx.length) {
         const cx = qx[head];
         const cy = qy[head];
         head++;
-        if (cx === 0 || cy === 0 || cx === gw - 1 || cy === gh - 1) touchesEdge = true;
+        // 収縮で外周1セルが0になるため <= 1 / >= g - 2 で画像端接触を判定
+        if (cx <= 1) edgeSides.add('L');
+        if (cx >= gw - 2) edgeSides.add('R');
+        if (cy <= 1) edgeSides.add('T');
+        if (cy >= gh - 2) edgeSides.add('B');
         if (cx < minx) minx = cx;
         if (cx > maxx) maxx = cx;
         if (cy < miny) miny = cy;
         if (cy > maxy) maxy = cy;
 
-        const dirs = [
-          [1, 0],
-          [-1, 0],
-          [0, 1],
-          [0, -1],
-        ];
         for (const [dx, dy] of dirs) {
           const nx = cx + dx;
           const ny = cy + dy;
@@ -6182,39 +6371,115 @@ function detectTileRegion(imgData, w, h) {
       const bw = maxx - minx + 1;
       const bh = maxy - miny + 1;
       const solidity = area / (bw * bh);
-      const score = area * solidity * (touchesEdge ? 0.25 : 1);
+      const rx0 = cx0 + minx * S;
+      const ry0 = cy0 + miny * S;
+      const rx1 = Math.min(cx1, cx0 + (maxx + 1) * S);
+      const ry1 = Math.min(cy1, cy0 + (maxy + 1) * S);
+
+      // 内部のインク密度と水平エッジ密度を測定（無地の机・壁を除外）
+      let inkCnt = 0;
+      let edgeCnt = 0;
+      let sTot = 0;
+      const inkLumaTh = th.minLuma * 0.72;
+      for (let sy = ry0 + 2; sy < Math.max(ry0 + 3, ry1 - 2); sy += 3) {
+        for (let sx = rx0 + 2; sx < Math.max(rx0 + 3, rx1 - 2); sx += 3) {
+          const p = (sy * fullW + sx) * 4;
+          const r = data[p];
+          const g = data[p + 1];
+          const b = data[p + 2];
+          if (isMatColor(r, g, b)) continue;
+          sTot++;
+          const l = lumaOf(r, g, b);
+          if (l < inkLumaTh || isRedTileInk(r, g, b, th)) inkCnt++;
+          if (sx + 3 < rx1) {
+            const p2 = (sy * fullW + sx + 3) * 4;
+            if (Math.abs(l - lumaOf(data[p2], data[p2 + 1], data[p2 + 2])) > 28) edgeCnt++;
+          }
+        }
+      }
+      const inkFrac = inkCnt / Math.max(1, sTot);
+      const edgeFrac = edgeCnt / Math.max(1, sTot);
+
+      // 上下・左右をマットに囲まれている辺数を評価
+      let matSides = 0;
+      if (th.hasMat) {
+        const pad = Math.max(6, Math.round(S * 1.5));
+        const xStep = Math.max(3, Math.floor((rx1 - rx0) / 24));
+        const yStep = Math.max(3, Math.floor((ry1 - ry0) / 12));
+        let mt = 0;
+        let mb = 0;
+        let ntb = 0;
+        const topY = Math.max(cy0, ry0 - pad);
+        const botY = Math.min(cy1 - 1, ry1 + pad);
+        for (let sx = rx0; sx < rx1; sx += xStep) {
+          ntb++;
+          const pt = (topY * fullW + sx) * 4;
+          const pb = (botY * fullW + sx) * 4;
+          if (isMatColor(data[pt], data[pt + 1], data[pt + 2])) mt++;
+          if (isMatColor(data[pb], data[pb + 1], data[pb + 2])) mb++;
+        }
+        let mlr = 0;
+        let nlr = 0;
+        const lfX = Math.max(cx0, rx0 - pad);
+        const rtX = Math.min(cx1 - 1, rx1 + pad);
+        for (let sy = ry0; sy < ry1; sy += yStep) {
+          nlr += 2;
+          const pl = (sy * fullW + lfX) * 4;
+          const pr = (sy * fullW + rtX) * 4;
+          if (isMatColor(data[pl], data[pl + 1], data[pl + 2])) mlr++;
+          if (isMatColor(data[pr], data[pr + 1], data[pr + 2])) mlr++;
+        }
+        if (mt / Math.max(1, ntb) > 0.25) matSides++;
+        if (mb / Math.max(1, ntb) > 0.25) matSides++;
+        if (mlr / Math.max(1, nlr) > 0.25) matSides++;
+      }
+      const matBoost = th.hasMat ? 1 + 0.8 * matSides : 1;
+
+      const areaRatio = area / (gw * gh);
+      const isBgSlab =
+        (edgeSides.size >= 2 && areaRatio > 0.10 && (inkFrac < 0.04 || edgeFrac < 0.04)) ||
+        (edgeSides.size >= 3 && areaRatio > 0.15 && edgeFrac < 0.08) ||
+        (areaRatio > 0.12 && inkFrac < 0.015 && edgeFrac < 0.025);
+
+      const inkBoost = 0.25 + Math.min(1.5, inkFrac * 5 + edgeFrac * 6);
+      const edgePen = isBgSlab ? 0.001 : edgeSides.size > 0 ? 0.25 : 1;
+      const score = area * solidity * edgePen * inkBoost * matBoost;
+
       comps.push({
-        x0: minx * S,
-        y0: miny * S,
-        x1: Math.min(w, (maxx + 1) * S),
-        y1: Math.min(h, (maxy + 1) * S),
-        h: Math.min(h, (maxy + 1) * S) - miny * S,
+        x0: rx0,
+        y0: ry0,
+        x1: rx1,
+        y1: ry1,
+        h: ry1 - ry0,
         score,
+        isBgSlab,
       });
     }
   }
 
   if (comps.length === 0) {
-    return { x0: 0, y0: 0, x1: w, y1: h };
+    return { region: { x0: cx0, y0: cy0, x1: cx1, y1: cy1 }, th };
   }
 
-  comps.sort((a, b) => b.score - a.score);
-  const main = { ...comps[0] };
+  const nonSlabs = comps.filter((c) => !c.isBgSlab);
+  const pool = nonSlabs.length > 0 ? nonSlabs : comps;
+  pool.sort((a, b) => b.score - a.score);
+  const main = { ...pool[0] };
   const used = new Set([0]);
 
   // 水平方向に並んだ分離牌（ツモ牌・副露など）を統合し、角の無関係な布や背景を除外
   let changed = true;
   while (changed) {
     changed = false;
-    for (let i = 1; i < comps.length; i++) {
+    for (let i = 1; i < pool.length; i++) {
       if (used.has(i)) continue;
-      const c = comps[i];
+      const c = pool[i];
       const vOverlap = Math.min(main.y1, c.y1) - Math.max(main.y0, c.y0);
       const minH = Math.min(main.h, c.h);
       const overlapRatio = minH > 0 ? vOverlap / minH : 0;
       const hRatio = main.h > 0 ? c.h / main.h : 0;
       const hGap = Math.max(0, c.x0 - main.x1, main.x0 - c.x1);
-      if (overlapRatio >= 0.55 && hRatio >= 0.55 && hRatio <= 1.65 && hGap <= main.h * 1.8) {
+      if (overlapRatio >= 0.42 && hRatio >= 0.45 && hRatio <= 1.85 && hGap <= main.h * 2.5) {
         main.x0 = Math.min(main.x0, c.x0);
         main.y0 = Math.min(main.y0, c.y0);
         main.x1 = Math.max(main.x1, c.x1);
@@ -6226,10 +6491,10 @@ function detectTileRegion(imgData, w, h) {
     }
   }
 
-  // 外周の背景ピクセルを厳密トリミング
+  // 外周の背景ピクセルを厳密トリミング（象牙色のみ判定）
   const isTilePx = (x, y) => {
-    const p = (y * w + x) * 4;
-    return isIvoryPixel(data[p], data[p + 1], data[p + 2]);
+    const p = (y * fullW + x) * 4;
+    return isIvoryPixel(data[p], data[p + 1], data[p + 2], th);
   };
 
   let { x0, y0, x1, y1 } = main;
@@ -6240,7 +6505,7 @@ function detectTileRegion(imgData, w, h) {
       tot++;
       if (isTilePx(x0, y)) hits++;
     }
-    if (tot > 0 && hits / tot >= 0.2) break;
+    if (tot > 0 && hits / tot >= 0.16) break;
     x0++;
   }
   while (x1 > x0 + 10) {
@@ -6250,7 +6515,7 @@ function detectTileRegion(imgData, w, h) {
       tot++;
       if (isTilePx(x1 - 1, y)) hits++;
     }
-    if (tot > 0 && hits / tot >= 0.2) break;
+    if (tot > 0 && hits / tot >= 0.16) break;
     x1--;
   }
   while (y0 < y1 - 10) {
@@ -6260,7 +6525,7 @@ function detectTileRegion(imgData, w, h) {
       tot++;
       if (isTilePx(x, y0)) hits++;
     }
-    if (tot > 0 && hits / tot >= 0.2) break;
+    if (tot > 0 && hits / tot >= 0.16) break;
     y0++;
   }
   while (y1 > y0 + 10) {
@@ -6270,19 +6535,21 @@ function detectTileRegion(imgData, w, h) {
       tot++;
       if (isTilePx(x, y1 - 1)) hits++;
     }
-    if (tot > 0 && hits / tot >= 0.2) break;
+    if (tot > 0 && hits / tot >= 0.16) break;
     y1--;
   }
 
-  return { x0, y0, x1, y1 };
+  return { region: { x0, y0, x1, y1 }, th };
 }
 
 /**
  * 水平方向の白余白シーム（密着牌同士の薄い影境界）を検出
  */
-function computeHorizontalSeams(data, fullW, x0, y0, x1, y1) {
+function computeHorizontalSeams(data, fullW, x0, y0, x1, y1, th = DEFAULT_THRESHOLDS) {
   const bh = y1 - y0;
   const hscores = new Float32Array(bh);
+  const brightTh = Math.max(110, th.minLuma * 1.22);
+  const inkTh = Math.max(70, th.minLuma * 0.82);
   const pxLuma = (x, y) => {
     const p = (y * fullW + x) * 4;
     return lumaOf(data[p], data[p + 1], data[p + 2]);
@@ -6298,13 +6565,13 @@ function computeHorizontalSeams(data, fullW, x0, y0, x1, y1) {
       if (isMatColor(data[p], data[p + 1], data[p + 2])) continue;
       valid++;
       const c = lumaOf(data[p], data[p + 1], data[p + 2]);
-      if (c < 115) {
+      if (c < inkTh) {
         inkCnt++;
         continue;
       }
       const up = Math.max(pxLuma(x, y - 2), pxLuma(x, y - 3), pxLuma(x, y - 4));
       const dn = Math.max(pxLuma(x, y + 2), pxLuma(x, y + 3), pxLuma(x, y + 4));
-      if (up > 175 && dn > 175) {
+      if (up > brightTh && dn > brightTh) {
         const dip = Math.min(up, dn) - c;
         if (dip > 3) seamSum += dip;
       }
@@ -6317,7 +6584,7 @@ function computeHorizontalSeams(data, fullW, x0, y0, x1, y1) {
 
   const peaks = [];
   const minPeakSpace = 10;
-  for (let ly = 12; ly < bh - 12; ly++) {
+  for (let ly = 20; ly < bh - 20; ly++) {
     const val = hscores[ly];
     if (val <= 3.2) continue;
     let isMax = true;
@@ -6341,15 +6608,31 @@ function computeHorizontalSeams(data, fullW, x0, y0, x1, y1) {
 }
 
 /**
- * 垂直方向の白余白シームスコアを計算（密着牌の内部境界スナップ用）
+ * 垂直方向の白余白シームスコアを計算（密着牌および横倒しポン牌の上端段差スナップ用）
  */
-function computeVerticalSeamScores(data, fullW, rx0, ry0, rx1, ry1) {
+function computeVerticalSeamScores(data, fullW, rx0, ry0, rx1, ry1, th = DEFAULT_THRESHOLDS) {
   const rw = rx1 - rx0;
   const scores = new Float32Array(rw);
+  const brightTh = Math.max(110, th.minLuma * 1.22);
+  const inkTh = Math.max(70, th.minLuma * 0.82);
   const pxLuma = (x, y) => {
     const p = (y * fullW + x) * 4;
     return lumaOf(data[p], data[p + 1], data[p + 2]);
   };
+
+  // 各列の牌面上端を記録し、横倒し牌との段差をシームスコアへ加算
+  const topY = new Int32Array(rw);
+  for (let lx = 0; lx < rw; lx++) {
+    const x = rx0 + lx;
+    topY[lx] = ry1;
+    for (let y = ry0; y < ry1; y++) {
+      const p = (y * fullW + x) * 4;
+      if (isTileFacePixel(data[p], data[p + 1], data[p + 2], th)) {
+        topY[lx] = y;
+        break;
+      }
+    }
+  }
 
   for (let lx = 4; lx < rw - 4; lx++) {
     const x = rx0 + lx;
@@ -6361,13 +6644,13 @@ function computeVerticalSeamScores(data, fullW, rx0, ry0, rx1, ry1) {
       if (isMatColor(data[p], data[p + 1], data[p + 2])) continue;
       valid++;
       const c = lumaOf(data[p], data[p + 1], data[p + 2]);
-      if (c < 115) {
+      if (c < inkTh) {
         inkCnt++;
         continue;
       }
       const left = Math.max(pxLuma(x - 2, y), pxLuma(x - 3, y), pxLuma(x - 4, y));
       const right = Math.max(pxLuma(x + 2, y), pxLuma(x + 3, y), pxLuma(x + 4, y));
-      if (left > 175 && right > 175) {
+      if (left > brightTh && right > brightTh) {
         const dip = Math.min(left, right) - c;
         if (dip > 3) seamSum += dip;
       }
@@ -6376,14 +6659,20 @@ function computeVerticalSeamScores(data, fullW, rx0, ry0, rx1, ry1) {
       const inkFrac = inkCnt / valid;
       scores[lx] = (seamSum / valid) * Math.max(0, 1 - inkFrac * 5);
     }
+    const leftTop = (topY[lx - 4] + topY[lx - 3] + topY[lx - 2]) / 3;
+    const rightTop = (topY[lx + 2] + topY[lx + 3] + topY[lx + 4]) / 3;
+    const topJump = Math.abs(leftTop - rightTop);
+    if (topJump >= 10) {
+      scores[lx] += topJump * 0.45;
+    }
   }
   return scores;
 }
 
 /**
- * 2D 牌分割（単一行の手牌も複数行の牌一覧も自動検出）
+ * 2D 牌分割（単一行の手牌・横倒し副露・複数行の牌一覧を自動検出）
  */
-function segmentTiles2D(imgData, fullW, region, expectedCount = 'auto') {
+function segmentTiles2D(imgData, fullW, region, expectedCount = 'auto', th = DEFAULT_THRESHOLDS) {
   const data = imgData.data;
   const { x0, y0, x1, y1 } = region;
   const regW = x1 - x0;
@@ -6398,7 +6687,7 @@ function segmentTiles2D(imgData, fullW, region, expectedCount = 'auto') {
 
   let rowEdges = [y0, y1];
   if (!isForcedSingleRow && regH >= 90) {
-    const hpeaks = computeHorizontalSeams(data, fullW, x0, y0, x1, y1);
+    const hpeaks = computeHorizontalSeams(data, fullW, x0, y0, x1, y1, th);
     if (hpeaks.length >= 1) {
       const candidateEdges = [y0, ...hpeaks, y1];
       const diffs = [];
@@ -6407,25 +6696,65 @@ function segmentTiles2D(imgData, fullW, region, expectedCount = 'auto') {
       }
       const sortedDiffs = [...diffs].sort((a, b) => a - b);
       const medH = sortedDiffs[Math.floor(sortedDiffs.length / 2)];
-      // 行高が横幅に対して不自然に細すぎないか確認
+      // 行高が横幅に対して不自然に細すぎず、かつ実際に上下段が水平方向に重なっている場合のみ複数行分割
       if (medH >= 24 && regW >= medH * 0.55) {
-        const regularized = [y0];
+        const rowMasks = [];
         for (let i = 0; i < candidateEdges.length - 1; i++) {
           const a = candidateEdges[i];
           const b = candidateEdges[i + 1];
-          const gap = b - a;
-          if (gap > medH * 1.65) {
-            const subN = Math.round(gap / medH);
-            for (let k = 1; k < subN; k++) {
-              regularized.push(Math.round(a + (gap * k) / subN));
+          if (b - a < Math.max(24, medH * 0.55)) continue;
+          const mask = [];
+          for (let x = x0; x < x1; x += 4) {
+            let hits = 0;
+            let tot = 0;
+            for (let y = a + 2; y < Math.max(a + 3, b - 2); y += 3) {
+              tot++;
+              const p = (y * fullW + x) * 4;
+              if (isTileFacePixel(data[p], data[p + 1], data[p + 2], th)) hits++;
             }
+            mask.push(tot > 0 && hits / tot >= 0.25 ? 1 : 0);
           }
-          if (i < candidateEdges.length - 2) {
-            regularized.push(b);
+          rowMasks.push(mask);
+        }
+        let hasStackedOverlap = false;
+        for (let i = 0; i < rowMasks.length - 1; i++) {
+          const m1 = rowMasks[i];
+          const m2 = rowMasks[i + 1];
+          let c1 = 0;
+          let c2 = 0;
+          let ov = 0;
+          const len = Math.min(m1.length, m2.length);
+          for (let j = 0; j < len; j++) {
+            c1 += m1[j];
+            c2 += m2[j];
+            if (m1[j] && m2[j]) ov++;
+          }
+          const minC = Math.min(c1, c2);
+          if (minC > 0 && ov / minC >= 0.45) {
+            hasStackedOverlap = true;
+            break;
           }
         }
-        regularized.push(y1);
-        rowEdges = regularized;
+
+        if (hasStackedOverlap) {
+          const regularized = [y0];
+          for (let i = 0; i < candidateEdges.length - 1; i++) {
+            const a = candidateEdges[i];
+            const b = candidateEdges[i + 1];
+            const gap = b - a;
+            if (gap > medH * 1.65) {
+              const subN = Math.round(gap / medH);
+              for (let k = 1; k < subN; k++) {
+                regularized.push(Math.round(a + (gap * k) / subN));
+              }
+            }
+            if (i < candidateEdges.length - 2) {
+              regularized.push(b);
+            }
+          }
+          regularized.push(y1);
+          rowEdges = regularized;
+        }
       }
     }
   }
@@ -6435,46 +6764,75 @@ function segmentTiles2D(imgData, fullW, region, expectedCount = 'auto') {
     rowHeights.push(rowEdges[i + 1] - rowEdges[i]);
   }
   const medRowH = [...rowHeights].sort((a, b) => a - b)[Math.floor(rowHeights.length / 2)];
-  const estTileW = medRowH * 0.735;
   const boxes = [];
 
   for (let ri = 0; ri < rowEdges.length - 1; ri++) {
     const ry0 = rowEdges[ri];
     const ry1 = rowEdges[ri + 1];
     const bh = ry1 - ry0;
-    if (bh < 18) continue;
+    if (bh < 16) continue;
 
-    // 行ごとの左右端を厳密にトリミング（傾き・末尾の欠け行に対応）
+    // 行ごとの左右端を緩やかにトリミング（傾き・赤5・末尾の欠け行に対応）
     let rx0 = x0;
     let rx1 = x1;
     while (rx0 < rx1 - 8) {
       let hits = 0;
       let tot = 0;
-      for (let y = ry0 + 3; y < ry1 - 3; y += 2) {
+      for (let y = ry0 + 2; y < Math.max(ry0 + 3, ry1 - 2); y += 2) {
         tot++;
         const p = (y * fullW + rx0) * 4;
-        if (isIvoryPixel(data[p], data[p + 1], data[p + 2])) hits++;
+        if (isTileFacePixel(data[p], data[p + 1], data[p + 2], th)) hits++;
       }
-      if (tot > 0 && hits / tot >= 0.35) break;
+      if (tot > 0 && hits / tot >= 0.14) break;
       rx0++;
     }
     while (rx1 > rx0 + 8) {
       let hits = 0;
       let tot = 0;
-      for (let y = ry0 + 3; y < ry1 - 3; y += 2) {
+      for (let y = ry0 + 2; y < Math.max(ry0 + 3, ry1 - 2); y += 2) {
         tot++;
         const p = (y * fullW + rx1 - 1) * 4;
-        if (isIvoryPixel(data[p], data[p + 1], data[p + 2])) hits++;
+        if (isTileFacePixel(data[p], data[p + 1], data[p + 2], th)) hits++;
       }
-      if (tot > 0 && hits / tot >= 0.35) break;
+      if (tot > 0 && hits / tot >= 0.14) break;
       rx1--;
     }
 
     const rowW = rx1 - rx0;
     if (rowW < 12) continue;
 
-    // 隙間ありの牌島抽出（上下余白の象牙率を考慮し、七索/七萬/一索の縦模様での誤分割を防止）
-    const marginH = Math.max(4, Math.floor(bh * 0.14));
+    // 単一行では立ち牌高さを78パーセンタイルで推定（傾き余白や黄色い背面の厚みを除外）
+    let uprightH = medRowH;
+    if (rowEdges.length === 2) {
+      const colHs = [];
+      const xStep = Math.max(1, Math.floor(rowW / 80));
+      for (let lx = 0; lx < rowW; lx += xStep) {
+        const x = rx0 + lx;
+        let fy0 = -1;
+        let fy1 = -1;
+        for (let y = ry0; y < ry1; y++) {
+          const p = (y * fullW + x) * 4;
+          const r = data[p];
+          const g = data[p + 1];
+          const b = data[p + 2];
+          if (isTileFacePixel(r, g, b, th) && !isYellowBackLip(r, g, b)) {
+            if (fy0 === -1) fy0 = y;
+            fy1 = y + 1;
+          }
+        }
+        if (fy0 !== -1 && fy1 - fy0 >= Math.max(14, bh * 0.40)) {
+          colHs.push(fy1 - fy0);
+        }
+      }
+      if (colHs.length >= 8) {
+        colHs.sort((a, b) => a - b);
+        uprightH = colHs[Math.min(colHs.length - 1, Math.floor(colHs.length * 0.78))];
+      }
+    }
+    const estTileW = uprightH * 0.735;
+
+    // 隙間ありの牌島抽出（赤インクも含めて赤五筒の消失を防止）
+    const marginH = Math.max(3, Math.floor(bh * 0.14));
     const isTileCol = new Uint8Array(rowW);
     for (let lx = 0; lx < rowW; lx++) {
       const x = rx0 + lx;
@@ -6483,14 +6841,14 @@ function segmentTiles2D(imgData, fullW, region, expectedCount = 'auto') {
       let botHits = 0;
       for (let y = ry0; y < ry1; y++) {
         const p = (y * fullW + x) * 4;
-        if (isIvoryPixel(data[p], data[p + 1], data[p + 2])) {
+        if (isTileFacePixel(data[p], data[p + 1], data[p + 2], th)) {
           totalHits++;
           if (y < ry0 + marginH) topHits++;
           if (y >= ry1 - marginH) botHits++;
         }
       }
       const isGap =
-        totalHits / bh < 0.26 && topHits / marginH < 0.5 && botHits / marginH < 0.5;
+        totalHits / bh < 0.22 && topHits / marginH < 0.45 && botHits / marginH < 0.45;
       isTileCol[lx] = isGap ? 0 : 1;
     }
 
@@ -6507,7 +6865,7 @@ function segmentTiles2D(imgData, fullW, region, expectedCount = 'auto') {
       if (ok && rStart === -1) rStart = lx;
       if (!ok && rStart !== -1) {
         const rw = lx - rStart;
-        if (rw >= Math.max(12, bh * 0.34)) {
+        if (rw >= Math.max(10, uprightH * 0.34)) {
           rawRuns.push({ x: rx0 + rStart, w: rw });
         }
         rStart = -1;
@@ -6517,7 +6875,11 @@ function segmentTiles2D(imgData, fullW, region, expectedCount = 'auto') {
     const mergedRuns = [];
     for (const r of rawRuns) {
       const prev = mergedRuns[mergedRuns.length - 1];
-      if (prev && r.x - (prev.x + prev.w) <= 8 && (prev.w < estTileW * 0.58 || r.w < estTileW * 0.58)) {
+      if (
+        prev &&
+        r.x - (prev.x + prev.w) <= 8 &&
+        (prev.w < estTileW * 0.58 || r.w < estTileW * 0.58)
+      ) {
         prev.w = r.x + r.w - prev.x;
       } else {
         mergedRuns.push({ ...r });
@@ -6559,13 +6921,13 @@ function segmentTiles2D(imgData, fullW, region, expectedCount = 'auto') {
       const edges = [r.x];
 
       if (n > 1) {
-        const vScores = computeVerticalSeamScores(data, fullW, r.x, ry0, r.x + r.w, ry1);
+        const vScores = computeVerticalSeamScores(data, fullW, r.x, ry0, r.x + r.w, ry1, th);
         const step = r.w / n;
         const searchRad = Math.max(3, Math.round(step * 0.14));
         for (let k = 1; k < n; k++) {
           const expectedLx = Math.round(k * step);
           let bestLx = expectedLx;
-          let bestSc = 2.5;
+          let bestSc = 4.0;
           for (
             let lx = Math.max(4, expectedLx - searchRad);
             lx <= Math.min(r.w - 4, expectedLx + searchRad);
@@ -6584,20 +6946,58 @@ function segmentTiles2D(imgData, fullW, region, expectedCount = 'auto') {
       for (let k = 0; k < edges.length - 1; k++) {
         const bx = edges[k];
         const bw = edges[k + 1] - bx;
-        if (bw < 10) continue;
+        if (bw < 9) continue;
 
-        // マット色（背景）だらけの空きセルを除外
+        // 牌ごとに上下端を引き締め、傾き・横倒し牌・黄色い背面リップをトリミング
+        let ty0 = ry0;
+        let ty1 = ry1;
+        while (ty0 < ty1 - 12) {
+          let hits = 0;
+          let tot = 0;
+          for (let x = bx + 2; x < Math.max(bx + 3, bx + bw - 2); x += 2) {
+            tot++;
+            const p = (ty0 * fullW + x) * 4;
+            if (isTileFacePixel(data[p], data[p + 1], data[p + 2], th)) hits++;
+          }
+          if (tot > 0 && hits / tot >= 0.22) break;
+          ty0++;
+        }
+        while (ty1 > ty0 + 12) {
+          let faceHits = 0;
+          let ylipHits = 0;
+          let tot = 0;
+          for (let x = bx + 2; x < Math.max(bx + 3, bx + bw - 2); x += 2) {
+            tot++;
+            const p = ((ty1 - 1) * fullW + x) * 4;
+            const rPx = data[p];
+            const gPx = data[p + 1];
+            const bPx = data[p + 2];
+            if (isTileFacePixel(rPx, gPx, bPx, th)) faceHits++;
+            if (isYellowBackLip(rPx, gPx, bPx)) ylipHits++;
+          }
+          if (tot > 0 && faceHits / tot >= 0.22 && ylipHits / tot < 0.45) break;
+          ty1--;
+        }
+        const tbh = ty1 - ty0;
+        if (tbh < 12) continue;
+
+        // マット色だらけの空きセルを除外しつつ、丈の短い横倒しポン牌は残す
         let nonMat = 0;
+        let face = 0;
         let tot = 0;
-        for (let y = ry0 + 4; y < ry1 - 4; y += 3) {
-          for (let x = bx + 4; x < bx + bw - 4; x += 3) {
+        for (let y = ty0 + 2; y < Math.max(ty0 + 3, ty1 - 2); y += 3) {
+          for (let x = bx + 2; x < Math.max(bx + 3, bx + bw - 2); x += 3) {
             tot++;
             const p = (y * fullW + x) * 4;
-            if (!isMatColor(data[p], data[p + 1], data[p + 2])) nonMat++;
+            const rPx = data[p];
+            const gPx = data[p + 1];
+            const bPx = data[p + 2];
+            if (!isMatColor(rPx, gPx, bPx)) nonMat++;
+            if (isTileFacePixel(rPx, gPx, bPx, th)) face++;
           }
         }
-        if (tot > 0 && nonMat / tot >= 0.65) {
-          boxes.push({ x: bx, y: ry0, w: bw, h: bh });
+        if (tot > 0 && nonMat / tot >= 0.45 && face / tot >= 0.16) {
+          boxes.push({ x: bx, y: ty0, w: bw, h: tbh });
         }
       }
     }
@@ -6607,6 +7007,30 @@ function segmentTiles2D(imgData, fullW, region, expectedCount = 'auto') {
     boxes: boxes.slice(0, MAX_DETECTED_TILES),
     rows: Math.max(1, rowEdges.length - 1),
   };
+}
+
+/**
+ * 牌領域を切り抜いて 60x82 の正立キャンバスへ正規化（横倒し副露牌は回転時にアスペクト比を維持）
+ */
+function extractOrientedCropCanvas(workCanvas, bbox, rotationDeg = 0) {
+  const cropCanvas = document.createElement('canvas');
+  cropCanvas.width = 60;
+  cropCanvas.height = 82;
+  const cctx = cropCanvas.getContext('2d');
+  cctx.imageSmoothingEnabled = true;
+  cctx.imageSmoothingQuality = 'high';
+  cctx.fillStyle = '#fffcf5';
+  cctx.fillRect(0, 0, 60, 82);
+  if (rotationDeg === 0) {
+    cctx.drawImage(workCanvas, bbox.x, bbox.y, bbox.w, bbox.h, 0, 0, 60, 82);
+  } else {
+    cctx.save();
+    cctx.translate(30, 41);
+    cctx.rotate((rotationDeg * Math.PI) / 180);
+    cctx.drawImage(workCanvas, bbox.x, bbox.y, bbox.w, bbox.h, -41, -30, 82, 60);
+    cctx.restore();
+  }
+  return cropCanvas;
 }
 
 /**
@@ -6629,41 +7053,104 @@ function analyzeMahjongPhoto(imageSource, options = {}) {
 
   const imgData = wctx.getImageData(0, 0, workW, workH);
 
-  let region;
+  let cropBounds = null;
   if (cropRect) {
     const x0 = Math.max(0, Math.round(cropRect.x * workW));
     const y0 = Math.max(0, Math.round(cropRect.y * workH));
     const x1 = Math.min(workW, Math.round((cropRect.x + cropRect.w) * workW));
     const y1 = Math.min(workH, Math.round((cropRect.y + cropRect.h) * workH));
-    region = { x0, y0, x1: Math.max(x0 + 16, x1), y1: Math.max(y0 + 16, y1) };
-  } else {
-    region = detectTileRegion(imgData, workW, workH);
+    cropBounds = { x0, y0, x1: Math.max(x0 + 16, x1), y1: Math.max(y0 + 16, y1) };
   }
 
-  const { boxes, rows } = segmentTiles2D(imgData, workW, region, expectedCount);
+  const detected = detectTileRegion(imgData, workW, workH, cropBounds);
+  const region = detected.region;
+  const th = detected.th;
 
-  const slots = boxes.map((bbox, idx) => {
-    const cropCanvas = document.createElement('canvas');
-    cropCanvas.width = 60;
-    cropCanvas.height = 82;
-    const cctx = cropCanvas.getContext('2d');
-    cctx.fillStyle = '#fffcf5';
-    cctx.fillRect(0, 0, 60, 82);
-    cctx.drawImage(workCanvas, bbox.x, bbox.y, bbox.w, bbox.h, 0, 0, 60, 82);
+  let { boxes, rows } = segmentTiles2D(imgData, workW, region, expectedCount, th);
 
-    const cls = classifyTileCanvas(cropCanvas);
+  // 0枚検出時のフォールバック（しきい値を緩和して再試行）
+  if (boxes.length === 0) {
+    const relaxedTh = {
+      minLuma: Math.max(60, th.minLuma * 0.78),
+      maxSat: Math.min(0.55, th.maxSat + 0.12),
+      hasMat: th.hasMat,
+    };
+    const retry = segmentTiles2D(imgData, workW, region, expectedCount, relaxedTh);
+    if (retry.boxes.length > 0) {
+      boxes = retry.boxes;
+      rows = retry.rows;
+    }
+  }
+
+  // 範囲指定または枚数指定があるのに0枚の場合は等分割フォールバック
+  if (boxes.length === 0 && (cropBounds || expectedCount !== 'auto')) {
+    const r = cropBounds || region;
+    const rw = Math.max(12, r.x1 - r.x0);
+    const rh = Math.max(12, r.y1 - r.y0);
+    const expNum = Number(expectedCount);
+    const n =
+      expectedCount !== 'auto' && Number.isInteger(expNum) && expNum > 0
+        ? expNum
+        : Math.max(1, Math.min(14, Math.round(rw / Math.max(12, rh * 0.735))));
+    const step = rw / n;
+    boxes = [];
+    for (let i = 0; i < n; i++) {
+      const bx = Math.round(r.x0 + i * step);
+      const bx2 = Math.round(r.x0 + (i + 1) * step);
+      boxes.push({ x: bx, y: r.y0, w: Math.max(8, bx2 - bx), h: rh });
+    }
+    rows = 1;
+  }
+
+  const classifiedItems = boxes.map((bbox) => {
+    let bestCanvas = extractOrientedCropCanvas(workCanvas, bbox, 0);
+    let bestCls = classifyTileCanvas(bestCanvas);
+    let bestAdj = Math.max(bestCls.phys.topScore, bestCls.dig.topScore) + 0.04;
+
+    // 横倒し副露牌（ポン・チー・カン）を歪めずに +90° / -90° でも評価
+    if (bbox.w / Math.max(1, bbox.h) >= 0.92) {
+      for (const deg of [90, -90]) {
+        const rotCanvas = extractOrientedCropCanvas(workCanvas, bbox, deg);
+        const rotCls = classifyTileCanvas(rotCanvas);
+        const rotScore = Math.max(rotCls.phys.topScore, rotCls.dig.topScore);
+        if (rotScore > bestAdj) {
+          bestAdj = rotScore;
+          bestCanvas = rotCanvas;
+          bestCls = rotCls;
+        }
+      }
+    }
+
+    return { bbox, bestCanvas, bestCls };
+  });
+
+  // 画像全体で物理牌かデジタル合成牌かを判定（異ドメイン干渉を防止）
+  const domainSamples = classifiedItems.filter((it) => !it.bestCls.isBlankWhite);
+  const poolForDomain = domainSamples.length > 0 ? domainSamples : classifiedItems;
+  const avgPhys =
+    poolForDomain.length > 0
+      ? poolForDomain.reduce((s, it) => s + it.bestCls.phys.topScore, 0) / poolForDomain.length
+      : 0;
+  const avgDig =
+    poolForDomain.length > 0
+      ? poolForDomain.reduce((s, it) => s + it.bestCls.dig.topScore, 0) / poolForDomain.length
+      : 0;
+  const useDigital = avgDig >= 0.84 && avgDig > avgPhys + 0.06;
+
+  const slots = classifiedItems.map((item, idx) => {
+    const chosen = useDigital ? item.bestCls.dig : item.bestCls.phys;
     return {
       index: idx,
       bbox: {
-        x: bbox.x / workW,
-        y: bbox.y / workH,
-        w: bbox.w / workW,
-        h: bbox.h / workH,
+        x: item.bbox.x / workW,
+        y: item.bbox.y / workH,
+        w: item.bbox.w / workW,
+        h: item.bbox.h / workH,
       },
-      cropDataUrl: cropCanvas.toDataURL('image/png'),
-      best: cls.best,
-      top3: cls.top3,
-      confidence: cls.confidence,
+      cropDataUrl: item.bestCanvas.toDataURL('image/png'),
+      best: chosen.best,
+      top3: chosen.top3,
+      confidence: chosen.confidence,
     };
   });
 
@@ -7152,8 +7639,10 @@ function cacheElements() {
     'btn-apply-mpsz',
     'mpsz-feedback',
     'dropzone',
-    'photo-file-input',
-    'btn-select-photo',
+    'photo-gallery-input',
+    'photo-camera-input',
+    'btn-select-gallery',
+    'btn-select-camera',
     'btn-open-camera',
     'sample-photo-row',
     'camera-box',
@@ -8016,8 +8505,12 @@ function renderScanner() {
     statusEl.hidden = true;
   }
 
-  const hasResult = Boolean(state.scanResult && state.scanResult.slots.length > 0);
+  const hasResult = Boolean(state.scanResult);
+  const slotCount = hasResult ? state.scanResult.slots.length : 0;
   els['scan-preview-section'].hidden = !hasResult;
+  if (els['btn-apply-scan']) {
+    els['btn-apply-scan'].disabled = slotCount === 0;
+  }
   if (!hasResult) return;
 
   redrawScannerCanvas();
@@ -8145,9 +8638,14 @@ async function runScanOnCanvas(sourceCanvas, label = '') {
     notes.push('牌が横向きに写っている場合は「90°回転」を押してください');
   }
   const prefix = state.useGeminiVision && state.geminiApiKey ? `${state.scanStatusMsg} ／ ` : '';
-  const rowNote = result.meta?.rows > 1 ? `（${result.meta.rows}段）` : '';
-  state.scanStatusMsg = `${prefix}${label ? `${label}から ` : ''}${result.slots.length}枚を検出しました${rowNote}${notes.length > 0 ? `（${notes.join('／')}）` : '（下のストリップで確認・修正できます）'}`;
-  state.scanStatusKind = 'ok';
+  if (result.slots.length === 0) {
+    state.scanStatusMsg = `${prefix}牌を検出できませんでした。画像上をドラッグして手牌の範囲を囲むか、「90°回転」や「検出枚数」の指定をお試しください。`;
+    state.scanStatusKind = 'error';
+  } else {
+    const rowNote = result.meta?.rows > 1 ? `（${result.meta.rows}段）` : '';
+    state.scanStatusMsg = `${prefix}${label ? `${label}から ` : ''}${result.slots.length}枚を検出しました${rowNote}${notes.length > 0 ? `（${notes.join('／')}）` : '（下のストリップで確認・修正できます）'}`;
+    state.scanStatusKind = 'ok';
+  }
   renderScanner();
 }
 
@@ -8166,33 +8664,71 @@ function rotateScanSource90() {
 }
 
 function loadImageFile(file) {
-  if (!file || !file.type.startsWith('image/')) {
+  const isImage =
+    Boolean(file) &&
+    (file.type.startsWith('image/') ||
+      !file.type ||
+      /\.(jpe?g|png|webp|gif|bmp|avif|heic|heif)$/i.test(file.name || ''));
+  if (!isImage) {
     state.scanStatusMsg = '画像ファイル（JPG/PNG/WebPなど）を選択してください';
     state.scanStatusKind = 'error';
     renderScanner();
     return;
   }
-  const reader = new FileReader();
-  reader.onload = () => {
-    const img = new Image();
-    img.onload = () => {
-      const c = document.createElement('canvas');
-      const maxDim = 1024;
-      const sc = Math.max(img.width, img.height) > maxDim ? maxDim / Math.max(img.width, img.height) : 1;
-      c.width = Math.max(60, Math.round(img.width * sc));
-      c.height = Math.max(60, Math.round(img.height * sc));
-      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-      state.scanCropRect = null;
-      runScanOnCanvas(c, file.name);
+
+  const handleLoadedImage = (img, revokeUrl = null) => {
+    const iw = img.naturalWidth || img.width;
+    const ih = img.naturalHeight || img.height;
+    if (!iw || !ih) {
+      if (revokeUrl) URL.revokeObjectURL(revokeUrl);
+      state.scanStatusMsg = '画像の読み込みに失敗しました';
+      state.scanStatusKind = 'error';
+      renderScanner();
+      return;
+    }
+    const c = document.createElement('canvas');
+    const maxDim = 1024;
+    const sc = Math.max(iw, ih) > maxDim ? maxDim / Math.max(iw, ih) : 1;
+    c.width = Math.max(60, Math.round(iw * sc));
+    c.height = Math.max(60, Math.round(ih * sc));
+    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+    if (revokeUrl) URL.revokeObjectURL(revokeUrl);
+    state.scanCropRect = null;
+    runScanOnCanvas(c, file.name || '選択画像');
+  };
+
+  const loadViaFileReader = () => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = () => handleLoadedImage(img);
+      img.onerror = () => {
+        state.scanStatusMsg = '画像の読み込みに失敗しました（対応していない形式の可能性があります）';
+        state.scanStatusKind = 'error';
+        renderScanner();
+      };
+      img.src = reader.result;
     };
-    img.onerror = () => {
+    reader.onerror = () => {
       state.scanStatusMsg = '画像の読み込みに失敗しました';
       state.scanStatusKind = 'error';
       renderScanner();
     };
-    img.src = reader.result;
+    reader.readAsDataURL(file);
   };
-  reader.readAsDataURL(file);
+
+  if (typeof URL !== 'undefined' && typeof URL.createObjectURL === 'function') {
+    const objectUrl = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => handleLoadedImage(img, objectUrl);
+    img.onerror = () => {
+      URL.revokeObjectURL(objectUrl);
+      loadViaFileReader();
+    };
+    img.src = objectUrl;
+  } else {
+    loadViaFileReader();
+  }
 }
 
 function stopCameraStream() {
@@ -8206,7 +8742,7 @@ function stopCameraStream() {
 
 async function openCamera() {
   if (!navigator.mediaDevices?.getUserMedia) {
-    state.scanStatusMsg = 'このブラウザではライブカメラが利用できません。「写真を選択 / カメラ撮影」をご利用ください。';
+    state.scanStatusMsg = 'このブラウザではライブカメラが利用できません。「ギャラリーから写真を選択」または「カメラで撮影」をご利用ください。';
     state.scanStatusKind = 'error';
     renderScanner();
     return;
@@ -8224,7 +8760,7 @@ async function openCamera() {
     state.scanStatusKind = 'normal';
     renderScanner();
   } catch {
-    state.scanStatusMsg = 'カメラ起動が拒否または利用不可です。「写真を選択 / カメラ撮影」やサンプル写真をお試しください。';
+    state.scanStatusMsg = 'カメラ起動が拒否または利用不可です。「ギャラリーから写真を選択」や「カメラで撮影」、サンプル写真をお試しください。';
     state.scanStatusKind = 'error';
     renderScanner();
   }
@@ -8911,13 +9447,14 @@ function bindEvents() {
     }
   });
 
-  // Photo scanner
-  els['btn-select-photo'].addEventListener('click', () => els['photo-file-input'].click());
-  els['photo-file-input'].addEventListener('change', (e) => {
+  // Photo scanner (separate gallery picker and camera capture inputs)
+  const handleFileChange = (e) => {
     const file = e.target.files?.[0];
     if (file) loadImageFile(file);
     e.target.value = '';
-  });
+  };
+  els['photo-gallery-input'].addEventListener('change', handleFileChange);
+  els['photo-camera-input'].addEventListener('change', handleFileChange);
 
   const dz = els['dropzone'];
   dz.addEventListener('dragover', (e) => {
