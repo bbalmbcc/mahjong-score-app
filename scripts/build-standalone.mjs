@@ -16,6 +16,7 @@ function stripModuleSyntax(code) {
 const htmlSrc = readFileSync(join(rootDir, 'index.html'), 'utf8');
 const cssSrc = readFileSync(join(rootDir, 'src/styles.css'), 'utf8');
 const engineSrc = stripModuleSyntax(readFileSync(join(rootDir, 'src/mahjong-engine.js'), 'utf8'));
+const glossarySrc = stripModuleSyntax(readFileSync(join(rootDir, 'src/mahjong-glossary.js'), 'utf8'));
 const tileSvgSrc = stripModuleSyntax(readFileSync(join(rootDir, 'src/tile-svg.js'), 'utf8'));
 const physicalProtosSrc = stripModuleSyntax(readFileSync(join(rootDir, 'src/physical-prototypes.js'), 'utf8'));
 const scannerSrc = stripModuleSyntax(readFileSync(join(rootDir, 'src/photo-scanner.js'), 'utf8'));
@@ -31,6 +32,9 @@ const bundledJs = `(() => {
 
 // ===== src/mahjong-engine.js =====
 ${engineSrc}
+
+// ===== src/mahjong-glossary.js =====
+${glossarySrc}
 
 // ===== src/tile-svg.js =====
 ${tileSvgSrc}

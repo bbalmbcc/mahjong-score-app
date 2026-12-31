@@ -51,6 +51,7 @@
         </div>
       </div>
       <div class="header-actions">
+        <button type="button" id="btn-open-glossary" class="btn">用語ガイド</button>
         <button type="button" id="btn-open-settings" class="btn">ルール設定</button>
         <button type="button" id="btn-reset-all" class="btn btn-danger">クリア</button>
       </div>
@@ -67,7 +68,7 @@
             <span id="tray-count-badge" class="tray-count-badge">0 / 14枚</span>
           </div>
           <div class="tray-actions">
-            <button type="button" id="btn-sort-hand" class="tray-btn">理牌</button>
+            <button type="button" id="btn-sort-hand" class="tray-btn" aria-label="理牌（リーパイ：手牌を種類・数字順に整列）" title="理牌（リーパイ）：手牌を種類・数字順に整列"><ruby>理牌<rt>リーパイ</rt></ruby></button>
             <button type="button" id="btn-toggle-remove" class="tray-btn" aria-pressed="false">削除モード</button>
             <button type="button" id="btn-undo-tile" class="tray-btn">1枚戻す</button>
           </div>
@@ -97,12 +98,12 @@
               <div id="panel-manual" class="tab-panel" role="tabpanel" aria-labelledby="tab-manual">
                 <div class="target-pills" id="target-pills" role="group" aria-label="入力先の選択">
                   <button type="button" class="target-pill" data-target="closed" aria-pressed="true">手牌</button>
-                  <button type="button" class="target-pill" data-target="chi" aria-pressed="false">チー</button>
-                  <button type="button" class="target-pill" data-target="pon" aria-pressed="false">ポン</button>
-                  <button type="button" class="target-pill" data-target="minkan" aria-pressed="false">明槓</button>
-                  <button type="button" class="target-pill" data-target="ankan" aria-pressed="false">暗槓</button>
-                  <button type="button" class="target-pill" data-target="dora" aria-pressed="false">ドラ表示牌</button>
-                  <button type="button" class="target-pill" data-target="ura" aria-pressed="false">裏ドラ表示牌</button>
+                  <button type="button" class="target-pill" data-target="chi" aria-pressed="false" title="チー：左隣から順子（連続3枚）をもらう鳴き">チー</button>
+                  <button type="button" class="target-pill" data-target="pon" aria-pressed="false" title="ポン：他家から同じ牌をもらって3枚組にする鳴き">ポン</button>
+                  <button type="button" class="target-pill" data-target="minkan" aria-pressed="false" title="明槓（ミンカン）：他家の牌やポンに追加して4枚にするカン（門前が崩れる）"><ruby>明槓<rt>ミンカン</rt></ruby></button>
+                  <button type="button" class="target-pill" data-target="ankan" aria-pressed="false" title="暗槓（アンカン）：自力で4枚揃えて宣言するカン（門前を維持）"><ruby>暗槓<rt>アンカン</rt></ruby></button>
+                  <button type="button" class="target-pill" data-target="dora" aria-pressed="false" title="ドラ表示牌：実際のドラはこの次の牌">ドラ表示牌</button>
+                  <button type="button" class="target-pill" data-target="ura" aria-pressed="false" title="裏ドラ表示牌：立直（リーチ）和了時のみ加算">裏ドラ表示牌</button>
                 </div>
 
                 <div id="meld-builder-banner" class="meld-builder-banner" hidden></div>
@@ -111,7 +112,7 @@
                 <p id="picker-notice" class="inline-feedback is-error" style="margin-top:0.4rem;" hidden></p>
 
                 <div class="mpsz-bar">
-                  <label class="mpsz-label" for="mpsz-input">テキスト一括入力（MPSZ記法 / 赤5は 0m・0p・0s）</label>
+                  <label class="mpsz-label" for="mpsz-input">テキスト一括入力（MPSZ記法：m=萬子・p=筒子・s=索子・z=字牌／赤5は 0m・0p・0s）</label>
                   <div class="mpsz-row">
                     <input type="text" id="mpsz-input" class="mpsz-input" placeholder="例: 234m067p345s44p678s" autocomplete="off">
                     <button type="button" id="btn-apply-mpsz" class="btn btn-primary">手牌に反映</button>
@@ -194,13 +195,27 @@
                 <div class="yaku-mode-wrap">
                   <div class="yaku-top-bar">
                     <fieldset class="cond-fieldset">
-                      <legend class="cond-legend">門前 / 副露（鳴き）</legend>
+                      <legend class="cond-legend legend-with-help">
+                        <span>門前（メンゼン） / 副露（フーロ・鳴き）</span>
+                        <button type="button" class="help-tip-btn" popovertarget="help-menzen" aria-label="門前と副露の説明" aria-expanded="false">?</button>
+                        <div id="help-menzen" class="help-popover" popover="auto" role="tooltip">
+                          <div class="help-popover-title">門前・副露の読み方と意味</div>
+                          <ul class="help-popover-list">
+                            <li><strong>門前（メンゼン）</strong>：チー・ポン・明槓をしていない状態。暗槓（アンカン）は門前のままです。立直や平和などは門前限定。</li>
+                            <li><strong>副露（フーロ / 鳴き）</strong>：他家の捨て牌をもらって面子を公開すること。一部の役は1翻下がります（喰い下がり）。</li>
+                          </ul>
+                          <button type="button" class="help-more-btn" data-open-glossary="melds">用語ガイドで詳しく見る →</button>
+                        </div>
+                      </legend>
                       <div class="segmented">
-                        <label class="choice-pill" style="padding:0.28rem 0.65rem;font-size:0.78rem;"><input type="radio" name="yaku-menzen" value="menzen" checked>門前（鳴きなし）</label>
-                        <label class="choice-pill" style="padding:0.28rem 0.65rem;font-size:0.78rem;"><input type="radio" name="yaku-menzen" value="open">副露あり（鳴き）</label>
+                        <label class="choice-pill" style="padding:0.28rem 0.65rem;font-size:0.78rem;"><input type="radio" name="yaku-menzen" value="menzen" checked>門前（メンゼン：鳴きなし）</label>
+                        <label class="choice-pill" style="padding:0.28rem 0.65rem;font-size:0.78rem;"><input type="radio" name="yaku-menzen" value="open">副露あり（フーロ：鳴きあり）</label>
                       </div>
                     </fieldset>
-                    <button type="button" id="btn-clear-yaku" class="btn btn-sm btn-danger">役・符をクリア</button>
+                    <div class="yaku-top-actions">
+                      <button type="button" id="btn-toggle-yaku-desc" class="btn btn-sm" aria-pressed="false">役の説明を表示</button>
+                      <button type="button" id="btn-clear-yaku" class="btn btn-sm btn-danger">役・符をクリア</button>
+                    </div>
                   </div>
 
                   <div id="yaku-preset-bar" class="preset-bar" aria-label="役の組み合わせ例"></div>
@@ -210,7 +225,20 @@
                   <!-- 符の計算エリア -->
                   <div class="yaku-fu-section">
                     <div class="dora-header">
-                      <span style="font-size:0.84rem;font-weight:700;">符の計算</span>
+                      <span class="legend-with-help" style="font-size:0.84rem;font-weight:700;">
+                        <span>符（フ）の計算</span>
+                        <button type="button" class="help-tip-btn" popovertarget="help-fu-calc" aria-label="符の計算の説明" aria-expanded="false">?</button>
+                        <div id="help-fu-calc" class="help-popover" popover="auto" role="tooltip">
+                          <div class="help-popover-title">符（フ）の計算ルール</div>
+                          <ul class="help-popover-list">
+                            <li><strong>副底（フーテイ）</strong>：全員に付く基本符（+20符）。</li>
+                            <li><strong>門前加符（メンゼンかふ）</strong>：門前ロン +10符（ツモは +2符）。</li>
+                            <li>合計を<strong>10の位に切り上げ</strong>ます（例：26→30符、34→40符）。</li>
+                            <li><strong>固定例外</strong>：平和ツモ20符・平和ロン30符・七対子25符。鳴いた20符ロンは30符（喰い平和特例）。</li>
+                          </ul>
+                          <button type="button" class="help-more-btn" data-open-glossary="scoring">用語ガイドで詳しく見る →</button>
+                        </div>
+                      </span>
                       <div class="segmented" role="radiogroup" aria-label="符の入力モード">
                         <label class="choice-pill" style="padding:0.24rem 0.55rem;font-size:0.75rem;"><input type="radio" name="yaku-fu-mode" value="auto" checked>内訳から自動計算</label>
                         <label class="choice-pill" style="padding:0.24rem 0.55rem;font-size:0.75rem;"><input type="radio" name="yaku-fu-mode" value="manual">符を直接指定</label>
@@ -222,26 +250,71 @@
                     <div id="yaku-fu-auto-panel" class="yaku-fu-auto">
                       <div class="cond-grid">
                         <fieldset class="cond-fieldset">
-                          <legend class="cond-legend">待ちの形</legend>
+                          <legend class="cond-legend legend-with-help">
+                            <span>待ちの形</span>
+                            <button type="button" class="help-tip-btn" popovertarget="help-wait" aria-label="待ちの形の用語説明" aria-expanded="false">?</button>
+                            <div id="help-wait" class="help-popover" popover="auto" role="tooltip">
+                              <div class="help-popover-title">待ちの形（読み方と具体例）</div>
+                              <ul class="help-popover-list">
+                                <li><strong>両面（リャンメン）+0符</strong>：連続2枚の両側待ち（例：2・3 → 1か4）。</li>
+                                <li><strong>双碰（シャンポン / シャボ）+0符</strong>：同じ牌2枚組（対子）2組のどちらか待ち（例：5・5 と 中・中）。</li>
+                                <li><strong>嵌張（カンチャン）+2符</strong>：1つ飛びの間待ち（例：4・6 → 5）。</li>
+                                <li><strong>辺張（ペンチャン）+2符</strong>：端の片側待ち（例：1・2 → 3、8・9 → 7）。</li>
+                                <li><strong>単騎（タンキ）+2符</strong>：雀頭（アタマ）を作る1枚待ち。</li>
+                              </ul>
+                              <button type="button" class="help-more-btn" data-open-glossary="wait">用語ガイドで詳しく見る →</button>
+                            </div>
+                          </legend>
                           <div class="segmented">
-                            <label class="choice-pill" style="padding:0.26rem 0.58rem;font-size:0.76rem;"><input type="radio" name="yaku-fu-wait" value="ryanmen" checked>両面・双碰 (+0符)</label>
-                            <label class="choice-pill" style="padding:0.26rem 0.58rem;font-size:0.76rem;"><input type="radio" name="yaku-fu-wait" value="bad">嵌張・辺張・単騎 (+2符)</label>
+                            <label class="choice-pill choice-pill-rich"><input type="radio" name="yaku-fu-wait" value="ryanmen" checked><span class="choice-main">両面・双碰 (+0符)</span><span class="choice-sub">リャンメン（例: 2・3→1・4）／シャンポン（対子2組待ち）</span></label>
+                            <label class="choice-pill choice-pill-rich"><input type="radio" name="yaku-fu-wait" value="bad"><span class="choice-main">嵌張・辺張・単騎 (+2符)</span><span class="choice-sub">カンチャン（間待ち）／ペンチャン（端待ち）／タンキ（頭待ち）</span></label>
                           </div>
                         </fieldset>
 
                         <fieldset class="cond-fieldset">
-                          <legend class="cond-legend">雀頭（アタマ）</legend>
+                          <legend class="cond-legend legend-with-help">
+                            <span>雀頭（ジャントウ / アタマ）</span>
+                            <button type="button" class="help-tip-btn" popovertarget="help-pair" aria-label="雀頭の用語説明" aria-expanded="false">?</button>
+                            <div id="help-pair" class="help-popover" popover="auto" role="tooltip">
+                              <div class="help-popover-title">雀頭（2枚組のペア）の符</div>
+                              <ul class="help-popover-list">
+                                <li><strong>数牌（シューパイ）</strong>：1〜9の萬・筒・索。+0符。</li>
+                                <li><strong>オタ風（オタかぜ）</strong>：場風でも自風でもない風牌。+0符。</li>
+                                <li><strong>役牌（ヤクハイ）</strong>：白・發・中、または場風・自風のどちらか。+2符。</li>
+                                <li><strong>連風牌（レンプウハイ）</strong>：場風と自風が同じ風牌（例：東場の親の東）。標準+4符（設定で2符可）。</li>
+                              </ul>
+                              <button type="button" class="help-more-btn" data-open-glossary="tiles">用語ガイドで詳しく見る →</button>
+                            </div>
+                          </legend>
                           <div class="segmented">
-                            <label class="choice-pill" style="padding:0.26rem 0.58rem;font-size:0.76rem;"><input type="radio" name="yaku-fu-pair" value="none" checked>数牌・オタ風 (+0符)</label>
-                            <label class="choice-pill" style="padding:0.26rem 0.58rem;font-size:0.76rem;"><input type="radio" name="yaku-fu-pair" value="yakuhai">役牌 (+2符)</label>
-                            <label class="choice-pill" style="padding:0.26rem 0.58rem;font-size:0.76rem;"><input type="radio" name="yaku-fu-pair" value="double_wind" id="radio-yaku-double-wind"><span id="label-yaku-double-wind">連風牌 (+4符)</span></label>
+                            <label class="choice-pill choice-pill-rich"><input type="radio" name="yaku-fu-pair" value="none" checked><span class="choice-main">数牌・オタ風 (+0符)</span><span class="choice-sub">1〜9の数牌・役にならない風</span></label>
+                            <label class="choice-pill choice-pill-rich"><input type="radio" name="yaku-fu-pair" value="yakuhai"><span class="choice-main">役牌 (+2符)</span><span class="choice-sub">ヤクハイ（白・發・中・場風・自風）</span></label>
+                            <label class="choice-pill choice-pill-rich"><input type="radio" name="yaku-fu-pair" value="double_wind" id="radio-yaku-double-wind"><span class="choice-main" id="label-yaku-double-wind">連風牌 (+4符)</span><span class="choice-sub">レンプウハイ（場風=自風）</span></label>
                           </div>
                         </fieldset>
                       </div>
 
                       <details class="detail-box" open>
-                        <summary>面子の符（刻子・槓子：<span id="yaku-fu-meld-count">0 / 4</span>面子）</summary>
+                        <summary><ruby>面子<rt>メンツ</rt></ruby>の符（<ruby>刻子<rt>コーツ</rt></ruby>・<ruby>槓子<rt>カンツ</rt></ruby>：<span id="yaku-fu-meld-count">0 / 4</span>面子）</summary>
                         <div class="detail-body">
+                          <div class="fu-term-guide">
+                            <div class="fu-term-guide-head">
+                              <span>用語メモ：<strong>中張（チュンチャン）</strong>＝2〜8の数牌 ／ <strong>么九（ヤオチュウ）</strong>＝1・9・字牌</span>
+                              <button type="button" class="help-tip-btn" popovertarget="help-meld" aria-label="刻子・槓子・中張・么九の説明" aria-expanded="false">?</button>
+                              <div id="help-meld" class="help-popover" popover="auto" role="tooltip">
+                                <div class="help-popover-title">刻子・槓子・中張・么九の読み方</div>
+                                <ul class="help-popover-list">
+                                  <li><strong>中張（チュンチャン）</strong>：2〜8の数牌。<strong>么九（ヤオチュウ）</strong>：1・9と字牌（「幺九」と同じ意味）。</li>
+                                  <li><strong>明刻（ミンコウ）</strong>：ポンした3枚組、またはロンで完成した3枚組。</li>
+                                  <li><strong>暗刻（アンコウ）</strong>：自力で揃えた3枚組（ツモ完成を含む）。</li>
+                                  <li><strong>明槓（ミンカン）</strong>：鳴いて作った4枚組（加槓含む）。門前崩れ。</li>
+                                  <li><strong>暗槓（アンカン）</strong>：自力で4枚揃えたカン。門前維持。</li>
+                                </ul>
+                                <button type="button" class="help-more-btn" data-open-glossary="melds">用語ガイドで詳しく見る →</button>
+                              </div>
+                            </div>
+                            <p class="fu-term-guide-sub">明刻（ミンコウ：ポン/ロン完成3枚）・暗刻（アンコウ：自力3枚）・明槓（ミンカン：鳴き4枚）・暗槓（アンカン：門前4枚）</p>
+                          </div>
                           <div id="yaku-fu-steppers" class="yaku-fu-steppers"></div>
                         </div>
                       </details>
@@ -257,7 +330,22 @@
 
             <!-- 場の状況・親/子・ドラ・裏ドラ -->
             <section class="panel-card" aria-label="場の状況とドラ設定">
-              <h2 class="panel-heading">場の状況・ドラ・裏ドラ設定</h2>
+              <h2 class="panel-heading">
+                <span class="legend-with-help">
+                  <span>場の状況・ドラ・裏ドラ設定</span>
+                  <button type="button" class="help-tip-btn" popovertarget="help-conditions" aria-label="場の状況とドラの用語説明" aria-expanded="false">?</button>
+                  <div id="help-conditions" class="help-popover" popover="auto" role="tooltip">
+                    <div class="help-popover-title">場の状況・ドラの用語説明</div>
+                    <ul class="help-popover-list">
+                      <li><strong>親（東家）</strong>は点数が子の約1.5倍。<strong>子</strong>は南家・西家・北家。</li>
+                      <li><strong>場風（バカゼ）</strong>は局全体の風、<strong>自風（ジカゼ）</strong>は自分の席の風。</li>
+                      <li><strong>ドラ</strong>：表示牌の次の牌が1枚1翻（ドラのみ和了は不可）。<strong>裏ドラ</strong>は立直時のみ有効。</li>
+                      <li><strong>本場（ホンバ）</strong>：1本につき+300点。<strong>供託（キョウタク）</strong>：リーチ棒1本+1,000点。</li>
+                    </ul>
+                    <button type="button" class="help-more-btn" data-open-glossary="tiles">用語ガイドで詳しく見る →</button>
+                  </div>
+                </span>
+              </h2>
 
               <div class="cond-grid">
                 <fieldset class="cond-fieldset">
@@ -269,7 +357,7 @@
                 </fieldset>
 
                 <fieldset class="cond-fieldset">
-                  <legend class="cond-legend">和了方法</legend>
+                  <legend class="cond-legend">和了（アガリ）方法</legend>
                   <div class="segmented">
                     <label class="choice-pill"><input type="radio" name="win-type" value="ron" checked>ロン</label>
                     <label class="choice-pill"><input type="radio" name="win-type" value="tsumo">ツモ</label>
@@ -277,7 +365,7 @@
                 </fieldset>
 
                 <fieldset class="cond-fieldset">
-                  <legend class="cond-legend">場風</legend>
+                  <legend class="cond-legend">場風（バカゼ）</legend>
                   <div class="segmented">
                     <label class="choice-pill"><input type="radio" name="round-wind" value="27" checked>東</label>
                     <label class="choice-pill"><input type="radio" name="round-wind" value="28">南</label>
@@ -287,7 +375,7 @@
                 </fieldset>
 
                 <fieldset class="cond-fieldset">
-                  <legend class="cond-legend">自風（親子と連動）</legend>
+                  <legend class="cond-legend">自風（ジカゼ・親子と連動）</legend>
                   <div class="segmented">
                     <label class="choice-pill"><input type="radio" name="seat-wind" value="27">東</label>
                     <label class="choice-pill"><input type="radio" name="seat-wind" value="28" checked>南</label>
@@ -370,11 +458,11 @@
                 <div id="flags-grid" class="flags-grid"></div>
                 <div class="counters-row">
                   <label class="counter-inline" for="input-honba">
-                    本場
+                    本場（ホンバ）
                     <input type="number" id="input-honba" min="0" max="99" value="0">
                   </label>
                   <label class="counter-inline" for="input-riichi-sticks">
-                    供託リーチ棒
+                    供託（キョウタク）リーチ棒
                     <input type="number" id="input-riichi-sticks" min="0" max="99" value="0">
                   </label>
                 </div>
@@ -404,22 +492,22 @@
       <div class="dialog-body">
         <label class="dialog-check">
           <input type="checkbox" id="opt-kiriage">
-          <span><strong>切り上げ満貫</strong>（30符4翻・60符3翻を満貫扱いにする）</span>
+          <span><strong>切り上げ満貫（きりあげまんがん）</strong>（30符4翻・60符3翻を満貫扱いにする）</span>
         </label>
         <label class="dialog-check">
           <input type="checkbox" id="opt-open-tanyao" checked>
-          <span><strong>喰いタンあり</strong>（鳴いた断幺九を認める）</span>
+          <span><strong>喰いタン（くいタン）あり</strong>（鳴いた断幺九＝タンヤオを認める）</span>
         </label>
         <label class="dialog-check">
           <input type="checkbox" id="opt-double-yakuman" checked>
-          <span><strong>ダブル役満あり</strong>（四暗刻単騎・国士13面・大四喜・純正九蓮）</span>
+          <span><strong>ダブル役満（やくまん）あり</strong>（四暗刻単騎・国士13面・大四喜・純正九蓮）</span>
         </label>
         <label class="dialog-check">
           <input type="checkbox" id="opt-kazoe" checked>
-          <span><strong>数え役満あり</strong>（13翻以上を役満扱い）</span>
+          <span><strong>数え役満（かぞえやくまん）あり</strong>（13翻以上を役満扱い）</span>
         </label>
         <div class="dialog-field">
-          <label for="opt-double-wind-fu"><strong>連風牌（東場東家など）の雀頭符</strong></label>
+          <label for="opt-double-wind-fu"><strong>連風牌（レンプウハイ：東場東家など）の雀頭（ジャントウ）符</strong></label>
           <select id="opt-double-wind-fu">
             <option value="4">4符（標準）</option>
             <option value="2">2符</option>
@@ -441,6 +529,22 @@
         <button type="button" id="btn-save-settings" class="btn btn-primary">設定を適用</button>
       </div>
     </form>
+  </dialog>
+
+  <!-- 用語・読み方ガイドダイアログ -->
+  <dialog id="glossary-dialog" class="app-dialog glossary-dialog" closedby="any" aria-labelledby="glossary-title">
+    <div class="glossary-shell">
+      <div class="dialog-head">
+        <h2 id="glossary-title">麻雀 用語・読み方ガイド</h2>
+        <button type="button" id="btn-close-glossary" class="btn btn-sm" aria-label="閉じる">閉じる</button>
+      </div>
+      <div class="glossary-controls">
+        <label for="glossary-search" class="visually-hidden">用語・読み方で検索</label>
+        <input type="search" id="glossary-search" class="glossary-search" placeholder="用語・読み方で検索（例：やおちゅう / シャンポン / 暗槓）" autocomplete="off">
+        <div id="glossary-cats" class="glossary-cats" role="group" aria-label="カテゴリ絞り込み"></div>
+      </div>
+      <dl id="glossary-list" class="glossary-list"></dl>
+    </div>
   </dialog>
 
   <script type="module" src="./src/app.js"></script>

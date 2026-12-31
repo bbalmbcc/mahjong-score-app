@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  YAKU_CATALOG,
   calculateScore,
   calculateScoreFromYaku,
   findTenpaiWaits,
@@ -10,6 +11,14 @@ import {
   formatTilesMpsz,
   tileToJapanese,
 } from '../src/mahjong-engine.js';
+import {
+  MAHJONG_GLOSSARY,
+  YAKU_READING_DESC,
+  formatFuLabelWithReadings,
+  getAllGlossaryEntries,
+  getYakuMetaByName,
+  normalizeSearchText,
+} from '../src/mahjong-glossary.js';
 
 function hand(mpsz, opts = {}) {
   const { tiles, error } = parseMpszString(mpsz);
@@ -1005,4 +1014,63 @@ test('calculateScoreFromYaku: 役未選択時は no_yaku でも符と内訳を�
   assert.equal(r.fu, 40); // 20 + 10 + 4 = 34 -> 40符
   assert.ok(r.fuBreakdown.length >= 2);
   assert.equal(r.payment.total, 0);
+});
+
+// 11. Mahjong Glossary & Readings
+test('glossary: YAKU_READING_DESC covers 100% of YAKU_CATALOG with yomi & desc', () => {
+  assert.ok(YAKU_CATALOG.length >= 40);
+  for (const y of YAKU_CATALOG) {
+    const meta = YAKU_READING_DESC[y.id];
+    assert.ok(meta, `Missing glossary metadata for yaku id: ${y.id}`);
+    assert.ok(meta.yomi && meta.yomi.trim().length > 0, `Empty yomi for ${y.id}`);
+    assert.ok(meta.shortYomi && meta.shortYomi.trim().length > 0, `Empty shortYomi for ${y.id}`);
+    assert.ok(meta.desc && meta.desc.trim().length > 0, `Empty desc for ${y.id}`);
+  }
+});
+
+test('glossary: getYakuMetaByName resolves regular, dynamic winds, haitei/houtei, and dora', () => {
+  assert.ok(getYakuMetaByName('断幺九').yomi.includes('タンヤオ'));
+  assert.ok(getYakuMetaByName('場風・東').yomi.includes('バカゼ'));
+  assert.ok(getYakuMetaByName('自風・南').desc.includes('南'));
+  assert.ok(getYakuMetaByName('海底摸月').yomi.includes('ハイテイ'));
+  assert.ok(getYakuMetaByName('河底撈魚').yomi.includes('ホウテイ'));
+  assert.ok(getYakuMetaByName('ドラ').desc.includes('表示牌'));
+  assert.ok(getYakuMetaByName('裏ドラ').desc.includes('立直'));
+  assert.ok(getYakuMetaByName('赤ドラ').yomi.includes('あかドラ'));
+});
+
+test('glossary: includes key wait/tile/meld terms and supports hiragana & 双礎 search', () => {
+  const all = getAllGlossaryEntries();
+  assert.equal(all.length, MAHJONG_GLOSSARY.length + YAKU_CATALOG.length);
+
+  for (const required of ['両面待ち', '双碰待ち', '嵌張待ち', '辺張待ち', '単騎待ち', '中張牌', '么九牌（幺九牌）']) {
+    assert.ok(
+      MAHJONG_GLOSSARY.some((e) => e.term === required),
+      `Missing glossary term: ${required}`
+    );
+  }
+
+  const find = (query) => {
+    const nq = normalizeSearchText(query);
+    return all.filter((e) =>
+      normalizeSearchText(`${e.term} ${e.reading} ${e.summary} ${e.example} ${e.keywords || ''}`).includes(nq)
+    );
+  };
+
+  assert.ok(find('やおちゅう').some((e) => e.id === 'tile_yaochuu'));
+  assert.ok(find('シャンポン').some((e) => e.id === 'wait_shanpon'));
+  assert.ok(find('双礎').some((e) => e.id === 'wait_shanpon'));
+  assert.ok(find('かんちゃん').some((e) => e.id === 'wait_kanchan'));
+  assert.ok(find('ちゅんちゃん').some((e) => e.id === 'tile_chunchan'));
+});
+
+test('glossary: formatFuLabelWithReadings escapes HTML and wraps Mahjong terms in <ruby>', () => {
+  const formatted = formatFuLabelWithReadings('明刻（中張・么九） <script>');
+  assert.ok(formatted.includes('<ruby>明刻<rt>ミンコウ</rt></ruby>'));
+  assert.ok(formatted.includes('<ruby>中張<rt>チュンチャン</rt></ruby>'));
+  assert.ok(formatted.includes('<ruby>么九<rt>ヤオチュウ</rt></ruby>'));
+  assert.ok(!formatted.includes('<script>'));
+  assert.ok(formatted.includes('&lt;script&gt;'));
+  const nestedCheck = formatFuLabelWithReadings('嵌張待ち');
+  assert.equal(nestedCheck, '<ruby>嵌張待ち<rt>カンチャンまち</rt></ruby>');
 });

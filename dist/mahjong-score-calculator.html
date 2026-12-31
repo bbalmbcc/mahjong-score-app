@@ -1660,6 +1660,439 @@ dialog.app-dialog::backdrop {
   }
 }
 
+/* Ruby furigana */
+ruby {
+  ruby-align: center;
+}
+
+rt {
+  font-size: 0.58em;
+  font-weight: 600;
+  color: var(--muted-foreground);
+  letter-spacing: 0.01em;
+}
+
+.yaku-chip[aria-pressed="true"] rt,
+.choice-pill:has(input:checked) rt {
+  color: rgba(255, 255, 255, 0.88);
+}
+
+.tray-btn rt {
+  color: rgba(235, 245, 240, 0.88);
+}
+
+.decomp-tag rt {
+  font-size: 0.72em;
+}
+
+/* Contextual "?" toggletip & native popover */
+.legend-with-help {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.32rem;
+}
+
+.help-tip-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  min-block-size: 20px;
+  min-inline-size: 20px;
+  padding: 0;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--secondary);
+  color: var(--foreground);
+  font-size: 0.72rem;
+  font-weight: 800;
+  line-height: 1;
+  flex-shrink: 0;
+}
+
+.help-tip-btn:hover,
+.help-tip-btn[aria-expanded="true"] {
+  border-color: var(--primary);
+  background: var(--primary);
+  color: var(--primary-foreground);
+}
+
+@media (pointer: coarse) {
+  .help-tip-btn {
+    width: 28px;
+    height: 28px;
+    min-block-size: 28px;
+    min-inline-size: 28px;
+    font-size: 0.78rem;
+  }
+}
+
+.help-popover {
+  max-width: min(320px, calc(100vw - 1.5rem));
+  padding: 0.7rem 0.85rem;
+  border-radius: 0.65rem;
+  border: 1px solid var(--border);
+  background: var(--card);
+  color: var(--foreground);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.22);
+  font-size: 0.78rem;
+  font-weight: 400;
+  line-height: 1.5;
+  text-align: left;
+}
+
+@supports not selector(:popover-open) {
+  .help-popover:not(.\:popover-open) {
+    display: none;
+  }
+}
+
+@supports (position-area: block-end) {
+  .help-popover {
+    inset: auto;
+    margin: 0.25rem 0 0;
+    position-area: block-end span-inline-end;
+    position-try-fallbacks: flip-block, flip-inline, flip-block flip-inline;
+  }
+}
+
+.help-popover-title {
+  font-size: 0.8rem;
+  font-weight: 800;
+  color: var(--primary);
+  margin-bottom: 0.35rem;
+}
+
+.help-popover-list {
+  margin: 0;
+  padding-left: 1.1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.24rem;
+}
+
+.help-more-btn {
+  margin-top: 0.5rem;
+  padding: 0.24rem 0.55rem;
+  min-block-size: 28px;
+  border-radius: 0.4rem;
+  border: 1px solid color-mix(in srgb, var(--primary) 35%, var(--border));
+  background: color-mix(in srgb, var(--primary) 8%, var(--background));
+  color: var(--primary);
+  font-size: 0.74rem;
+  font-weight: 700;
+}
+
+.help-more-btn:hover {
+  background: color-mix(in srgb, var(--primary) 16%, var(--background));
+}
+
+/* Yaku top bar actions & desc mode */
+.yaku-top-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  align-items: center;
+}
+
+#btn-toggle-yaku-desc[aria-pressed="true"] {
+  background: color-mix(in srgb, var(--primary) 14%, var(--card));
+  border-color: var(--primary);
+  color: var(--primary);
+}
+
+.yaku-group-grid.is-desc-mode {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+}
+
+.yaku-chip {
+  flex-direction: column;
+  align-items: flex-start;
+  text-align: left;
+}
+
+.yaku-chip-head {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.32rem;
+  width: 100%;
+  justify-content: space-between;
+}
+
+.yaku-chip-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.1rem;
+}
+
+.yaku-chip.has-desc {
+  width: 100%;
+  padding: 0.45rem 0.62rem;
+  gap: 0.26rem;
+}
+
+.yaku-chip-desc {
+  font-size: 0.71rem;
+  font-weight: 400;
+  line-height: 1.4;
+  color: var(--muted-foreground);
+}
+
+.yaku-chip[aria-pressed="true"] .yaku-chip-desc {
+  color: rgba(255, 255, 255, 0.9);
+}
+
+/* Rich radio choice pills with reading subtitles */
+.choice-pill-rich {
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: flex-start;
+  text-align: left;
+  padding: 0.38rem 0.62rem;
+  gap: 0.12rem;
+  flex: 1 1 150px;
+}
+
+.choice-main {
+  font-size: 0.8rem;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.choice-sub {
+  font-size: 0.68rem;
+  font-weight: 500;
+  line-height: 1.3;
+  color: var(--muted-foreground);
+}
+
+.choice-pill-rich:has(input:checked) .choice-sub {
+  color: rgba(255, 255, 255, 0.88);
+}
+
+/* Fu term guide above meld steppers */
+.fu-term-guide {
+  padding: 0.5rem 0.65rem;
+  border-radius: 0.5rem;
+  background: color-mix(in srgb, var(--secondary) 70%, var(--background));
+  border: 1px solid var(--border);
+  margin-bottom: 0.4rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  font-size: 0.74rem;
+}
+
+.fu-term-guide-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.35rem;
+}
+
+.fu-term-guide-sub {
+  margin: 0;
+  font-size: 0.7rem;
+  color: var(--muted-foreground);
+  line-height: 1.38;
+}
+
+.stepper-sub {
+  font-size: 0.66rem;
+  line-height: 1.25;
+  color: var(--muted-foreground);
+}
+
+/* Score panel yaku reading & description */
+.yaku-item {
+  align-items: flex-start;
+}
+
+.yaku-item-text {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+  min-inline-size: 0;
+}
+
+.yaku-item-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.18rem 0.42rem;
+}
+
+.yaku-item-name {
+  font-weight: 700;
+}
+
+.yaku-item-yomi {
+  font-size: 0.68rem;
+  font-weight: 600;
+  color: var(--muted-foreground);
+}
+
+.yaku-item-desc {
+  font-size: 0.71rem;
+  font-weight: 400;
+  line-height: 1.35;
+  color: var(--muted-foreground);
+}
+
+.fu-glossary-link {
+  margin-top: 0.45rem;
+  padding: 0.22rem 0.5rem;
+  min-block-size: 28px;
+  border: none;
+  background: transparent;
+  color: var(--primary);
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.fu-glossary-link:hover {
+  opacity: 0.8;
+}
+
+/* Searchable Glossary Dialog */
+dialog.glossary-dialog {
+  width: min(640px, calc(100vw - 1.25rem));
+  max-height: min(82dvh, 700px);
+  overflow: hidden;
+}
+
+.glossary-shell {
+  display: flex;
+  flex-direction: column;
+  max-height: min(82dvh, 700px);
+}
+
+.glossary-controls {
+  padding: 0.7rem 1rem 0.55rem;
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  background: var(--card);
+}
+
+.glossary-search {
+  width: 100%;
+  padding: 0.45rem 0.65rem;
+  border-radius: 0.5rem;
+  border: 1px solid var(--border);
+  background: var(--background);
+  color: var(--foreground);
+  font-size: 0.86rem;
+}
+
+.glossary-cats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+}
+
+.glossary-cat-btn {
+  padding: 0.26rem 0.58rem;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--background);
+  color: var(--foreground);
+  font-size: 0.74rem;
+  font-weight: 700;
+}
+
+.glossary-cat-btn[aria-pressed="true"] {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: var(--primary-foreground);
+}
+
+.glossary-list {
+  margin: 0;
+  padding: 0.75rem 1rem 1rem;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  flex: 1;
+}
+
+.glossary-entry {
+  padding: 0.6rem 0.75rem;
+  border-radius: 0.55rem;
+  border: 1px solid var(--border);
+  background: var(--background);
+  display: flex;
+  flex-direction: column;
+  gap: 0.22rem;
+}
+
+.glossary-entry-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.25rem 0.5rem;
+}
+
+.glossary-term {
+  font-size: 0.92rem;
+  font-weight: 800;
+  color: var(--foreground);
+}
+
+.glossary-reading {
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: var(--primary);
+}
+
+.glossary-cat-badge {
+  margin-left: auto;
+  font-size: 0.66rem;
+  font-weight: 700;
+  padding: 0.08rem 0.4rem;
+  border-radius: 999px;
+  background: var(--secondary);
+  color: var(--muted-foreground);
+}
+
+.glossary-desc {
+  margin: 0;
+  font-size: 0.8rem;
+  line-height: 1.48;
+  color: var(--foreground);
+}
+
+.glossary-example {
+  margin: 0;
+  font-size: 0.74rem;
+  line-height: 1.4;
+  color: var(--muted-foreground);
+}
+
+.glossary-empty {
+  padding: 1.5rem 0.5rem;
+  text-align: center;
+  font-size: 0.84rem;
+  color: var(--muted-foreground);
+}
+
+@media (max-width: 480px) {
+  .yaku-group-grid.is-desc-mode {
+    grid-template-columns: 1fr;
+  }
+  .choice-pill-rich {
+    flex-basis: 100%;
+  }
+}
+
   </style>
 </head>
 <body class="bg-[var(--background)] text-[var(--foreground)] antialiased p-0 m-0">
@@ -1673,6 +2106,7 @@ dialog.app-dialog::backdrop {
         </div>
       </div>
       <div class="header-actions">
+        <button type="button" id="btn-open-glossary" class="btn">用語ガイド</button>
         <button type="button" id="btn-open-settings" class="btn">ルール設定</button>
         <button type="button" id="btn-reset-all" class="btn btn-danger">クリア</button>
       </div>
@@ -1689,7 +2123,7 @@ dialog.app-dialog::backdrop {
             <span id="tray-count-badge" class="tray-count-badge">0 / 14枚</span>
           </div>
           <div class="tray-actions">
-            <button type="button" id="btn-sort-hand" class="tray-btn">理牌</button>
+            <button type="button" id="btn-sort-hand" class="tray-btn" aria-label="理牌（リーパイ：手牌を種類・数字順に整列）" title="理牌（リーパイ）：手牌を種類・数字順に整列"><ruby>理牌<rt>リーパイ</rt></ruby></button>
             <button type="button" id="btn-toggle-remove" class="tray-btn" aria-pressed="false">削除モード</button>
             <button type="button" id="btn-undo-tile" class="tray-btn">1枚戻す</button>
           </div>
@@ -1719,12 +2153,12 @@ dialog.app-dialog::backdrop {
               <div id="panel-manual" class="tab-panel" role="tabpanel" aria-labelledby="tab-manual">
                 <div class="target-pills" id="target-pills" role="group" aria-label="入力先の選択">
                   <button type="button" class="target-pill" data-target="closed" aria-pressed="true">手牌</button>
-                  <button type="button" class="target-pill" data-target="chi" aria-pressed="false">チー</button>
-                  <button type="button" class="target-pill" data-target="pon" aria-pressed="false">ポン</button>
-                  <button type="button" class="target-pill" data-target="minkan" aria-pressed="false">明槓</button>
-                  <button type="button" class="target-pill" data-target="ankan" aria-pressed="false">暗槓</button>
-                  <button type="button" class="target-pill" data-target="dora" aria-pressed="false">ドラ表示牌</button>
-                  <button type="button" class="target-pill" data-target="ura" aria-pressed="false">裏ドラ表示牌</button>
+                  <button type="button" class="target-pill" data-target="chi" aria-pressed="false" title="チー：左隣から順子（連続3枚）をもらう鳴き">チー</button>
+                  <button type="button" class="target-pill" data-target="pon" aria-pressed="false" title="ポン：他家から同じ牌をもらって3枚組にする鳴き">ポン</button>
+                  <button type="button" class="target-pill" data-target="minkan" aria-pressed="false" title="明槓（ミンカン）：他家の牌やポンに追加して4枚にするカン（門前が崩れる）"><ruby>明槓<rt>ミンカン</rt></ruby></button>
+                  <button type="button" class="target-pill" data-target="ankan" aria-pressed="false" title="暗槓（アンカン）：自力で4枚揃えて宣言するカン（門前を維持）"><ruby>暗槓<rt>アンカン</rt></ruby></button>
+                  <button type="button" class="target-pill" data-target="dora" aria-pressed="false" title="ドラ表示牌：実際のドラはこの次の牌">ドラ表示牌</button>
+                  <button type="button" class="target-pill" data-target="ura" aria-pressed="false" title="裏ドラ表示牌：立直（リーチ）和了時のみ加算">裏ドラ表示牌</button>
                 </div>
 
                 <div id="meld-builder-banner" class="meld-builder-banner" hidden></div>
@@ -1733,7 +2167,7 @@ dialog.app-dialog::backdrop {
                 <p id="picker-notice" class="inline-feedback is-error" style="margin-top:0.4rem;" hidden></p>
 
                 <div class="mpsz-bar">
-                  <label class="mpsz-label" for="mpsz-input">テキスト一括入力（MPSZ記法 / 赤5は 0m・0p・0s）</label>
+                  <label class="mpsz-label" for="mpsz-input">テキスト一括入力（MPSZ記法：m=萬子・p=筒子・s=索子・z=字牌／赤5は 0m・0p・0s）</label>
                   <div class="mpsz-row">
                     <input type="text" id="mpsz-input" class="mpsz-input" placeholder="例: 234m067p345s44p678s" autocomplete="off">
                     <button type="button" id="btn-apply-mpsz" class="btn btn-primary">手牌に反映</button>
@@ -1816,13 +2250,27 @@ dialog.app-dialog::backdrop {
                 <div class="yaku-mode-wrap">
                   <div class="yaku-top-bar">
                     <fieldset class="cond-fieldset">
-                      <legend class="cond-legend">門前 / 副露（鳴き）</legend>
+                      <legend class="cond-legend legend-with-help">
+                        <span>門前（メンゼン） / 副露（フーロ・鳴き）</span>
+                        <button type="button" class="help-tip-btn" popovertarget="help-menzen" aria-label="門前と副露の説明" aria-expanded="false">?</button>
+                        <div id="help-menzen" class="help-popover" popover="auto" role="tooltip">
+                          <div class="help-popover-title">門前・副露の読み方と意味</div>
+                          <ul class="help-popover-list">
+                            <li><strong>門前（メンゼン）</strong>：チー・ポン・明槓をしていない状態。暗槓（アンカン）は門前のままです。立直や平和などは門前限定。</li>
+                            <li><strong>副露（フーロ / 鳴き）</strong>：他家の捨て牌をもらって面子を公開すること。一部の役は1翻下がります（喰い下がり）。</li>
+                          </ul>
+                          <button type="button" class="help-more-btn" data-open-glossary="melds">用語ガイドで詳しく見る →</button>
+                        </div>
+                      </legend>
                       <div class="segmented">
-                        <label class="choice-pill" style="padding:0.28rem 0.65rem;font-size:0.78rem;"><input type="radio" name="yaku-menzen" value="menzen" checked>門前（鳴きなし）</label>
-                        <label class="choice-pill" style="padding:0.28rem 0.65rem;font-size:0.78rem;"><input type="radio" name="yaku-menzen" value="open">副露あり（鳴き）</label>
+                        <label class="choice-pill" style="padding:0.28rem 0.65rem;font-size:0.78rem;"><input type="radio" name="yaku-menzen" value="menzen" checked>門前（メンゼン：鳴きなし）</label>
+                        <label class="choice-pill" style="padding:0.28rem 0.65rem;font-size:0.78rem;"><input type="radio" name="yaku-menzen" value="open">副露あり（フーロ：鳴きあり）</label>
                       </div>
                     </fieldset>
-                    <button type="button" id="btn-clear-yaku" class="btn btn-sm btn-danger">役・符をクリア</button>
+                    <div class="yaku-top-actions">
+                      <button type="button" id="btn-toggle-yaku-desc" class="btn btn-sm" aria-pressed="false">役の説明を表示</button>
+                      <button type="button" id="btn-clear-yaku" class="btn btn-sm btn-danger">役・符をクリア</button>
+                    </div>
                   </div>
 
                   <div id="yaku-preset-bar" class="preset-bar" aria-label="役の組み合わせ例"></div>
@@ -1832,7 +2280,20 @@ dialog.app-dialog::backdrop {
                   <!-- 符の計算エリア -->
                   <div class="yaku-fu-section">
                     <div class="dora-header">
-                      <span style="font-size:0.84rem;font-weight:700;">符の計算</span>
+                      <span class="legend-with-help" style="font-size:0.84rem;font-weight:700;">
+                        <span>符（フ）の計算</span>
+                        <button type="button" class="help-tip-btn" popovertarget="help-fu-calc" aria-label="符の計算の説明" aria-expanded="false">?</button>
+                        <div id="help-fu-calc" class="help-popover" popover="auto" role="tooltip">
+                          <div class="help-popover-title">符（フ）の計算ルール</div>
+                          <ul class="help-popover-list">
+                            <li><strong>副底（フーテイ）</strong>：全員に付く基本符（+20符）。</li>
+                            <li><strong>門前加符（メンゼンかふ）</strong>：門前ロン +10符（ツモは +2符）。</li>
+                            <li>合計を<strong>10の位に切り上げ</strong>ます（例：26→30符、34→40符）。</li>
+                            <li><strong>固定例外</strong>：平和ツモ20符・平和ロン30符・七対子25符。鳴いた20符ロンは30符（喰い平和特例）。</li>
+                          </ul>
+                          <button type="button" class="help-more-btn" data-open-glossary="scoring">用語ガイドで詳しく見る →</button>
+                        </div>
+                      </span>
                       <div class="segmented" role="radiogroup" aria-label="符の入力モード">
                         <label class="choice-pill" style="padding:0.24rem 0.55rem;font-size:0.75rem;"><input type="radio" name="yaku-fu-mode" value="auto" checked>内訳から自動計算</label>
                         <label class="choice-pill" style="padding:0.24rem 0.55rem;font-size:0.75rem;"><input type="radio" name="yaku-fu-mode" value="manual">符を直接指定</label>
@@ -1844,26 +2305,71 @@ dialog.app-dialog::backdrop {
                     <div id="yaku-fu-auto-panel" class="yaku-fu-auto">
                       <div class="cond-grid">
                         <fieldset class="cond-fieldset">
-                          <legend class="cond-legend">待ちの形</legend>
+                          <legend class="cond-legend legend-with-help">
+                            <span>待ちの形</span>
+                            <button type="button" class="help-tip-btn" popovertarget="help-wait" aria-label="待ちの形の用語説明" aria-expanded="false">?</button>
+                            <div id="help-wait" class="help-popover" popover="auto" role="tooltip">
+                              <div class="help-popover-title">待ちの形（読み方と具体例）</div>
+                              <ul class="help-popover-list">
+                                <li><strong>両面（リャンメン）+0符</strong>：連続2枚の両側待ち（例：2・3 → 1か4）。</li>
+                                <li><strong>双碰（シャンポン / シャボ）+0符</strong>：同じ牌2枚組（対子）2組のどちらか待ち（例：5・5 と 中・中）。</li>
+                                <li><strong>嵌張（カンチャン）+2符</strong>：1つ飛びの間待ち（例：4・6 → 5）。</li>
+                                <li><strong>辺張（ペンチャン）+2符</strong>：端の片側待ち（例：1・2 → 3、8・9 → 7）。</li>
+                                <li><strong>単騎（タンキ）+2符</strong>：雀頭（アタマ）を作る1枚待ち。</li>
+                              </ul>
+                              <button type="button" class="help-more-btn" data-open-glossary="wait">用語ガイドで詳しく見る →</button>
+                            </div>
+                          </legend>
                           <div class="segmented">
-                            <label class="choice-pill" style="padding:0.26rem 0.58rem;font-size:0.76rem;"><input type="radio" name="yaku-fu-wait" value="ryanmen" checked>両面・双碰 (+0符)</label>
-                            <label class="choice-pill" style="padding:0.26rem 0.58rem;font-size:0.76rem;"><input type="radio" name="yaku-fu-wait" value="bad">嵌張・辺張・単騎 (+2符)</label>
+                            <label class="choice-pill choice-pill-rich"><input type="radio" name="yaku-fu-wait" value="ryanmen" checked><span class="choice-main">両面・双碰 (+0符)</span><span class="choice-sub">リャンメン（例: 2・3→1・4）／シャンポン（対子2組待ち）</span></label>
+                            <label class="choice-pill choice-pill-rich"><input type="radio" name="yaku-fu-wait" value="bad"><span class="choice-main">嵌張・辺張・単騎 (+2符)</span><span class="choice-sub">カンチャン（間待ち）／ペンチャン（端待ち）／タンキ（頭待ち）</span></label>
                           </div>
                         </fieldset>
 
                         <fieldset class="cond-fieldset">
-                          <legend class="cond-legend">雀頭（アタマ）</legend>
+                          <legend class="cond-legend legend-with-help">
+                            <span>雀頭（ジャントウ / アタマ）</span>
+                            <button type="button" class="help-tip-btn" popovertarget="help-pair" aria-label="雀頭の用語説明" aria-expanded="false">?</button>
+                            <div id="help-pair" class="help-popover" popover="auto" role="tooltip">
+                              <div class="help-popover-title">雀頭（2枚組のペア）の符</div>
+                              <ul class="help-popover-list">
+                                <li><strong>数牌（シューパイ）</strong>：1〜9の萬・筒・索。+0符。</li>
+                                <li><strong>オタ風（オタかぜ）</strong>：場風でも自風でもない風牌。+0符。</li>
+                                <li><strong>役牌（ヤクハイ）</strong>：白・發・中、または場風・自風のどちらか。+2符。</li>
+                                <li><strong>連風牌（レンプウハイ）</strong>：場風と自風が同じ風牌（例：東場の親の東）。標準+4符（設定で2符可）。</li>
+                              </ul>
+                              <button type="button" class="help-more-btn" data-open-glossary="tiles">用語ガイドで詳しく見る →</button>
+                            </div>
+                          </legend>
                           <div class="segmented">
-                            <label class="choice-pill" style="padding:0.26rem 0.58rem;font-size:0.76rem;"><input type="radio" name="yaku-fu-pair" value="none" checked>数牌・オタ風 (+0符)</label>
-                            <label class="choice-pill" style="padding:0.26rem 0.58rem;font-size:0.76rem;"><input type="radio" name="yaku-fu-pair" value="yakuhai">役牌 (+2符)</label>
-                            <label class="choice-pill" style="padding:0.26rem 0.58rem;font-size:0.76rem;"><input type="radio" name="yaku-fu-pair" value="double_wind" id="radio-yaku-double-wind"><span id="label-yaku-double-wind">連風牌 (+4符)</span></label>
+                            <label class="choice-pill choice-pill-rich"><input type="radio" name="yaku-fu-pair" value="none" checked><span class="choice-main">数牌・オタ風 (+0符)</span><span class="choice-sub">1〜9の数牌・役にならない風</span></label>
+                            <label class="choice-pill choice-pill-rich"><input type="radio" name="yaku-fu-pair" value="yakuhai"><span class="choice-main">役牌 (+2符)</span><span class="choice-sub">ヤクハイ（白・發・中・場風・自風）</span></label>
+                            <label class="choice-pill choice-pill-rich"><input type="radio" name="yaku-fu-pair" value="double_wind" id="radio-yaku-double-wind"><span class="choice-main" id="label-yaku-double-wind">連風牌 (+4符)</span><span class="choice-sub">レンプウハイ（場風=自風）</span></label>
                           </div>
                         </fieldset>
                       </div>
 
                       <details class="detail-box" open>
-                        <summary>面子の符（刻子・槓子：<span id="yaku-fu-meld-count">0 / 4</span>面子）</summary>
+                        <summary><ruby>面子<rt>メンツ</rt></ruby>の符（<ruby>刻子<rt>コーツ</rt></ruby>・<ruby>槓子<rt>カンツ</rt></ruby>：<span id="yaku-fu-meld-count">0 / 4</span>面子）</summary>
                         <div class="detail-body">
+                          <div class="fu-term-guide">
+                            <div class="fu-term-guide-head">
+                              <span>用語メモ：<strong>中張（チュンチャン）</strong>＝2〜8の数牌 ／ <strong>么九（ヤオチュウ）</strong>＝1・9・字牌</span>
+                              <button type="button" class="help-tip-btn" popovertarget="help-meld" aria-label="刻子・槓子・中張・么九の説明" aria-expanded="false">?</button>
+                              <div id="help-meld" class="help-popover" popover="auto" role="tooltip">
+                                <div class="help-popover-title">刻子・槓子・中張・么九の読み方</div>
+                                <ul class="help-popover-list">
+                                  <li><strong>中張（チュンチャン）</strong>：2〜8の数牌。<strong>么九（ヤオチュウ）</strong>：1・9と字牌（「幺九」と同じ意味）。</li>
+                                  <li><strong>明刻（ミンコウ）</strong>：ポンした3枚組、またはロンで完成した3枚組。</li>
+                                  <li><strong>暗刻（アンコウ）</strong>：自力で揃えた3枚組（ツモ完成を含む）。</li>
+                                  <li><strong>明槓（ミンカン）</strong>：鳴いて作った4枚組（加槓含む）。門前崩れ。</li>
+                                  <li><strong>暗槓（アンカン）</strong>：自力で4枚揃えたカン。門前維持。</li>
+                                </ul>
+                                <button type="button" class="help-more-btn" data-open-glossary="melds">用語ガイドで詳しく見る →</button>
+                              </div>
+                            </div>
+                            <p class="fu-term-guide-sub">明刻（ミンコウ：ポン/ロン完成3枚）・暗刻（アンコウ：自力3枚）・明槓（ミンカン：鳴き4枚）・暗槓（アンカン：門前4枚）</p>
+                          </div>
                           <div id="yaku-fu-steppers" class="yaku-fu-steppers"></div>
                         </div>
                       </details>
@@ -1879,7 +2385,22 @@ dialog.app-dialog::backdrop {
 
             <!-- 場の状況・親/子・ドラ・裏ドラ -->
             <section class="panel-card" aria-label="場の状況とドラ設定">
-              <h2 class="panel-heading">場の状況・ドラ・裏ドラ設定</h2>
+              <h2 class="panel-heading">
+                <span class="legend-with-help">
+                  <span>場の状況・ドラ・裏ドラ設定</span>
+                  <button type="button" class="help-tip-btn" popovertarget="help-conditions" aria-label="場の状況とドラの用語説明" aria-expanded="false">?</button>
+                  <div id="help-conditions" class="help-popover" popover="auto" role="tooltip">
+                    <div class="help-popover-title">場の状況・ドラの用語説明</div>
+                    <ul class="help-popover-list">
+                      <li><strong>親（東家）</strong>は点数が子の約1.5倍。<strong>子</strong>は南家・西家・北家。</li>
+                      <li><strong>場風（バカゼ）</strong>は局全体の風、<strong>自風（ジカゼ）</strong>は自分の席の風。</li>
+                      <li><strong>ドラ</strong>：表示牌の次の牌が1枚1翻（ドラのみ和了は不可）。<strong>裏ドラ</strong>は立直時のみ有効。</li>
+                      <li><strong>本場（ホンバ）</strong>：1本につき+300点。<strong>供託（キョウタク）</strong>：リーチ棒1本+1,000点。</li>
+                    </ul>
+                    <button type="button" class="help-more-btn" data-open-glossary="tiles">用語ガイドで詳しく見る →</button>
+                  </div>
+                </span>
+              </h2>
 
               <div class="cond-grid">
                 <fieldset class="cond-fieldset">
@@ -1891,7 +2412,7 @@ dialog.app-dialog::backdrop {
                 </fieldset>
 
                 <fieldset class="cond-fieldset">
-                  <legend class="cond-legend">和了方法</legend>
+                  <legend class="cond-legend">和了（アガリ）方法</legend>
                   <div class="segmented">
                     <label class="choice-pill"><input type="radio" name="win-type" value="ron" checked>ロン</label>
                     <label class="choice-pill"><input type="radio" name="win-type" value="tsumo">ツモ</label>
@@ -1899,7 +2420,7 @@ dialog.app-dialog::backdrop {
                 </fieldset>
 
                 <fieldset class="cond-fieldset">
-                  <legend class="cond-legend">場風</legend>
+                  <legend class="cond-legend">場風（バカゼ）</legend>
                   <div class="segmented">
                     <label class="choice-pill"><input type="radio" name="round-wind" value="27" checked>東</label>
                     <label class="choice-pill"><input type="radio" name="round-wind" value="28">南</label>
@@ -1909,7 +2430,7 @@ dialog.app-dialog::backdrop {
                 </fieldset>
 
                 <fieldset class="cond-fieldset">
-                  <legend class="cond-legend">自風（親子と連動）</legend>
+                  <legend class="cond-legend">自風（ジカゼ・親子と連動）</legend>
                   <div class="segmented">
                     <label class="choice-pill"><input type="radio" name="seat-wind" value="27">東</label>
                     <label class="choice-pill"><input type="radio" name="seat-wind" value="28" checked>南</label>
@@ -1992,11 +2513,11 @@ dialog.app-dialog::backdrop {
                 <div id="flags-grid" class="flags-grid"></div>
                 <div class="counters-row">
                   <label class="counter-inline" for="input-honba">
-                    本場
+                    本場（ホンバ）
                     <input type="number" id="input-honba" min="0" max="99" value="0">
                   </label>
                   <label class="counter-inline" for="input-riichi-sticks">
-                    供託リーチ棒
+                    供託（キョウタク）リーチ棒
                     <input type="number" id="input-riichi-sticks" min="0" max="99" value="0">
                   </label>
                 </div>
@@ -2026,22 +2547,22 @@ dialog.app-dialog::backdrop {
       <div class="dialog-body">
         <label class="dialog-check">
           <input type="checkbox" id="opt-kiriage">
-          <span><strong>切り上げ満貫</strong>（30符4翻・60符3翻を満貫扱いにする）</span>
+          <span><strong>切り上げ満貫（きりあげまんがん）</strong>（30符4翻・60符3翻を満貫扱いにする）</span>
         </label>
         <label class="dialog-check">
           <input type="checkbox" id="opt-open-tanyao" checked>
-          <span><strong>喰いタンあり</strong>（鳴いた断幺九を認める）</span>
+          <span><strong>喰いタン（くいタン）あり</strong>（鳴いた断幺九＝タンヤオを認める）</span>
         </label>
         <label class="dialog-check">
           <input type="checkbox" id="opt-double-yakuman" checked>
-          <span><strong>ダブル役満あり</strong>（四暗刻単騎・国士13面・大四喜・純正九蓮）</span>
+          <span><strong>ダブル役満（やくまん）あり</strong>（四暗刻単騎・国士13面・大四喜・純正九蓮）</span>
         </label>
         <label class="dialog-check">
           <input type="checkbox" id="opt-kazoe" checked>
-          <span><strong>数え役満あり</strong>（13翻以上を役満扱い）</span>
+          <span><strong>数え役満（かぞえやくまん）あり</strong>（13翻以上を役満扱い）</span>
         </label>
         <div class="dialog-field">
-          <label for="opt-double-wind-fu"><strong>連風牌（東場東家など）の雀頭符</strong></label>
+          <label for="opt-double-wind-fu"><strong>連風牌（レンプウハイ：東場東家など）の雀頭（ジャントウ）符</strong></label>
           <select id="opt-double-wind-fu">
             <option value="4">4符（標準）</option>
             <option value="2">2符</option>
@@ -2063,6 +2584,22 @@ dialog.app-dialog::backdrop {
         <button type="button" id="btn-save-settings" class="btn btn-primary">設定を適用</button>
       </div>
     </form>
+  </dialog>
+
+  <!-- 用語・読み方ガイドダイアログ -->
+  <dialog id="glossary-dialog" class="app-dialog glossary-dialog" closedby="any" aria-labelledby="glossary-title">
+    <div class="glossary-shell">
+      <div class="dialog-head">
+        <h2 id="glossary-title">麻雀 用語・読み方ガイド</h2>
+        <button type="button" id="btn-close-glossary" class="btn btn-sm" aria-label="閉じる">閉じる</button>
+      </div>
+      <div class="glossary-controls">
+        <label for="glossary-search" class="visually-hidden">用語・読み方で検索</label>
+        <input type="search" id="glossary-search" class="glossary-search" placeholder="用語・読み方で検索（例：やおちゅう / シャンポン / 暗槓）" autocomplete="off">
+        <div id="glossary-cats" class="glossary-cats" role="group" aria-label="カテゴリ絞り込み"></div>
+      </div>
+      <dl id="glossary-list" class="glossary-list"></dl>
+    </div>
   </dialog>
   <script>
 (() => {
@@ -3765,6 +4302,885 @@ function calculateScoreFromYaku(input = {}) {
 }
 
 
+// ===== src/mahjong-glossary.js =====
+
+function escapeGlossaryHtml(str) {
+  return String(str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+const GLOSSARY_CATEGORIES = [
+  { id: 'all', label: 'すべて' },
+  { id: 'wait', label: '待ちの形' },
+  { id: 'tiles', label: '牌の種類' },
+  { id: 'melds', label: '鳴き・面子' },
+  { id: 'scoring', label: '翻・符・点数' },
+  { id: 'yaku', label: `役一覧（${YAKU_CATALOG.length}役）` },
+];
+const YAKU_READING_DESC = {
+  // 1翻
+  riichi: {
+    yomi: 'リーチ',
+    shortYomi: 'リーチ',
+    desc: '門前で聴牌（テンパイ）したときに1,000点棒を出して宣言する役。裏ドラも有効になります。',
+  },
+  ippatsu: {
+    yomi: 'イッパツ',
+    shortYomi: 'イッパツ',
+    desc: '立直宣言から1巡以内に、誰の鳴きもなく和了（アガリ）すると加算されます。',
+  },
+  menzen_tsumo: {
+    yomi: 'メンゼンチンツモホウ / メンゼンツモ',
+    shortYomi: 'メンゼンツモ',
+    desc: '鳴かずに門前のまま、自分で引いてきた牌で和了する役。',
+  },
+  pinfu: {
+    yomi: 'ピンフ',
+    shortYomi: 'ピンフ',
+    desc: '門前で4組すべてが順子、雀頭が役牌以外、待ちが両面待ち（リャンメン）のとき成立。ツモ20符・ロン30符固定。',
+  },
+  tanyao: {
+    yomi: 'タンヤオ',
+    shortYomi: 'タンヤオ',
+    desc: '1・9・字牌（么九牌）を使わず、2〜8の数牌（中張牌）だけで作る役。鳴きありは喰いタンと呼びます。',
+  },
+  iipeikou: {
+    yomi: 'イーペーコー',
+    shortYomi: 'イーペーコー',
+    desc: '門前で、同じ種類・同じ数字の順子が2組ある役（例：萬子の2・3・4が2組）。',
+  },
+  yakuhai_round: {
+    yomi: 'バカゼ / チャンフォンパイ',
+    shortYomi: 'バカゼ',
+    desc: '現在の場風（東場なら東、南場なら南）を3枚（または4枚）集めた役牌。',
+  },
+  yakuhai_seat: {
+    yomi: 'ジカゼ / メンフォンパイ',
+    shortYomi: 'ジカゼ',
+    desc: '自分の自風（親なら東、子は南・西・北）を3枚（または4枚）集めた役牌。',
+  },
+  yakuhai_haku: {
+    yomi: 'ヤクハイ・ハク',
+    shortYomi: 'ハク',
+    desc: '三元牌の白（ハク）を3枚（または4枚）集めた役牌。鳴いても成立します。',
+  },
+  yakuhai_hatsu: {
+    yomi: 'ヤクハイ・ハツ',
+    shortYomi: 'ハツ',
+    desc: '三元牌の發（ハツ）を3枚（または4枚）集めた役牌。鳴いても成立します。',
+  },
+  yakuhai_chun: {
+    yomi: 'ヤクハイ・チュン',
+    shortYomi: 'チュン',
+    desc: '三元牌の中（チュン）を3枚（または4枚）集めた役牌。鳴いても成立します。',
+  },
+  rinshan: {
+    yomi: 'リンシャンカイホウ',
+    shortYomi: 'リンシャン',
+    desc: 'カン（槓）をした直後に引く補充牌（嶺上牌）でツモ和了する役。',
+  },
+  chankan: {
+    yomi: 'チャンカン',
+    shortYomi: 'チャンカン',
+    desc: '他家がポンに1枚足して加槓（明槓）したその牌でロン和了する役。',
+  },
+  haitei: {
+    yomi: 'ハイテイ / ホウテイ',
+    shortYomi: 'ハイテイ等',
+    desc: '山の最後の1枚でツモなら海底摸月（ハイテイ）、最後の捨て牌でロンなら河底撈魚（ホウテイ）。',
+  },
+
+  // 2翻
+  doubleRiichi: {
+    yomi: 'ダブルリーチ / ダブリー',
+    shortYomi: 'ダブリー',
+    desc: '配牌後、最初の1打目で鳴きが入っていない状態で立直を宣言する2翻役。',
+  },
+  chiitoitsu: {
+    yomi: 'チートイツ',
+    shortYomi: 'チートイツ',
+    desc: '異なる7種類の対子（2枚組）を揃える門前限定の役。25符固定。',
+  },
+  toitoi: {
+    yomi: 'トイトイ / トイトイホー',
+    shortYomi: 'トイトイ',
+    desc: '4つの面子すべてを刻子（3枚組）または槓子（4枚組）で揃える役。',
+  },
+  sanankou: {
+    yomi: 'サンアンコウ',
+    shortYomi: 'サンアンコウ',
+    desc: '鳴かずに自力で揃えた暗刻（または暗槓）が3組ある役。',
+  },
+  sanshoku_doujun: {
+    yomi: 'サンショクドウジュン / サンショク',
+    shortYomi: 'サンショク',
+    desc: '萬子・筒子・索子の3種類すべてで同じ数字の順子を作る役（門前2翻・副露1翻）。',
+  },
+  ittsuu: {
+    yomi: 'イッキツウカン / イッツー',
+    shortYomi: 'イッツー',
+    desc: '同じ種類の数牌で「1・2・3」「4・5・6」「7・8・9」の順子を揃える役（門前2翻・副露1翻）。',
+  },
+  chanta: {
+    yomi: 'チャンタ / ホンチャンタイヤオチュウ',
+    shortYomi: 'チャンタ',
+    desc: 'すべての面子と雀頭に么九牌（1・9・字牌）を含み、順子と字牌がある形（門前2翻・副露1翻）。',
+  },
+  sanshoku_doukou: {
+    yomi: 'サンショクドウコウ',
+    shortYomi: 'ドウコウ',
+    desc: '萬子・筒子・索子の3種類すべてで同じ数字の刻子（または槓子）を揃える役。',
+  },
+  sankantsu: {
+    yomi: 'サンカンツ',
+    shortYomi: 'サンカンツ',
+    desc: '明槓・暗槓あわせて槓子（カン）を3組作って和了する役。',
+  },
+  shousangen: {
+    yomi: 'ショウサンゲン',
+    shortYomi: 'ショウサンゲン',
+    desc: '三元牌（白・發・中）のうち2種が刻子・槓子、残り1種が雀頭の役。役牌2翻も必ず複合します。',
+  },
+  honroutou: {
+    yomi: 'ホンロウトウ',
+    shortYomi: 'ホンロウトウ',
+    desc: '手牌すべてが么九牌（1・9・字牌）のみで構成された役。必ず対々和か七対子と複合します。',
+  },
+
+  // 3翻・6翻
+  honitsu: {
+    yomi: 'ホンイツ',
+    shortYomi: 'ホンイツ',
+    desc: '数牌のうち1種類（萬・筒・索のいずれか）と字牌だけで作る役（門前3翻・副露2翻）。',
+  },
+  junchan: {
+    yomi: 'ジュンチャン / ジュンチャンタイヤオチュウ',
+    shortYomi: 'ジュンチャン',
+    desc: '字牌を使わず、すべての面子と雀頭に1または9（老頭牌）を含む順子ありの形（門前3翻・副露2翻）。',
+  },
+  ryanpeikou: {
+    yomi: 'リャンペーコー',
+    shortYomi: 'リャンペーコー',
+    desc: '門前で一盃口が2組（同じ順子2組×2）ある役。七対子より高いため高点法で優先されます。',
+  },
+  chinitsu: {
+    yomi: 'チンイツ',
+    shortYomi: 'チンイツ',
+    desc: '字牌を使わず、数牌1種類（萬・筒・索のいずれか）だけで作る大役（門前6翻・副露5翻）。',
+  },
+
+  // 役満
+  kokushi: {
+    yomi: 'コクシムソウ',
+    shortYomi: 'コクシ',
+    desc: '1・9・字牌の全13種を1枚ずつ揃え、そのうち1種だけ2枚にした特殊和了形（門前限定）。',
+  },
+  kokushi13: {
+    yomi: 'コクシムソウジュウサンメンマチ',
+    shortYomi: 'コクシ13面',
+    desc: '13種が1枚ずつ揃い、どの么九牌でも和了できる13面待ちで和了した形（ダブル役満対象）。',
+  },
+  suuankou: {
+    yomi: 'スーアンコウ',
+    shortYomi: 'スーアンコウ',
+    desc: '鳴かずに4組すべての面子を暗刻（または暗槓）で揃える役満。ツモ和了が基本です。',
+  },
+  suuankou_tanki: {
+    yomi: 'スーアンコウタンキ',
+    shortYomi: 'スーアン単騎',
+    desc: '4組の暗刻が先に完成し、雀頭を単騎待ち（タンキ）で和了した形（ダブル役満対象）。',
+  },
+  daisangen: {
+    yomi: 'ダイサンゲン',
+    shortYomi: 'ダイサンゲン',
+    desc: '三元牌（白・發・中）の3種類すべてを刻子または槓子で揃える役満。鳴いても成立します。',
+  },
+  tsuuiisou: {
+    yomi: 'ツーイーソー',
+    shortYomi: 'ツーイーソー',
+    desc: '手牌すべてが字牌（東・南・西・北・白・發・中）だけで構成される役満。',
+  },
+  ryuuiisou: {
+    yomi: 'リューイーソー',
+    shortYomi: 'リューイーソー',
+    desc: '緑色の牌（2・3・4・6・8索と發）だけで構成される役満。',
+  },
+  chinroutou: {
+    yomi: 'チンロウトウ',
+    shortYomi: 'チンロウトウ',
+    desc: '字牌を使わず、1と9の老頭牌だけで構成される役満。',
+  },
+  shousuushii: {
+    yomi: 'ショウスーシー',
+    shortYomi: 'ショウスーシー',
+    desc: '風牌（東・南・西・北）のうち3種が刻子・槓子、残り1種が雀頭の役満。',
+  },
+  daisuushii: {
+    yomi: 'ダイスーシー',
+    shortYomi: 'ダイスーシー',
+    desc: '風牌（東・南・西・北）の4種すべてを刻子・槓子で揃える役満（ダブル役満対象）。',
+  },
+  suukantsu: {
+    yomi: 'スーカンツ',
+    shortYomi: 'スーカンツ',
+    desc: '1人でカン（明槓・暗槓）を4組作って和了する役満。',
+  },
+  chuuren: {
+    yomi: 'チュウレンポウトウ',
+    shortYomi: 'チュウレン',
+    desc: '門前で1種類の数牌が「1112345678999＋同種1枚」になる役満。',
+  },
+  chuuren_pure: {
+    yomi: 'ジュンセイチュウレンポウトウ',
+    shortYomi: '純正九蓮',
+    desc: '九蓮宝燈のうち、1〜9のどの牌でも和了できる9面待ちの形で和了（ダブル役満対象）。',
+  },
+  tenhou: {
+    yomi: 'テンホウ',
+    shortYomi: 'テンホウ',
+    desc: '親が配牌の14枚で最初から和了している極めて珍しい役満。',
+  },
+  chiihou: {
+    yomi: 'チーホウ',
+    shortYomi: 'チーホウ',
+    desc: '子が最初のツモ（鳴きなし1巡目）で和了する役満。',
+  },
+};
+const MAHJONG_GLOSSARY = [
+  // 待ちの形
+  {
+    id: 'wait_ryanmen',
+    category: 'wait',
+    term: '両面待ち',
+    reading: 'リャンメンまち',
+    summary: '連続する2枚の牌の両側で待つ一番広い待ち形。符は +0符で、平和（ピンフ）の条件にもなります。',
+    example: '例：2・3萬を持って 1萬 または 4萬 を待つ形（8・9や1・2の端は除く）。',
+    keywords: 'りゃんめん ryanmen 待ち 0符 平和',
+  },
+  {
+    id: 'wait_shanpon',
+    category: 'wait',
+    term: '双碰待ち',
+    reading: 'シャンポンまち（別名：シャボ待ち）',
+    summary: '同じ牌2枚の組（対子）が2組あり、どちらか1枚が来れば3枚組（刻子）になって和了する待ち形。符は +0符。',
+    example: '例：5筒×2 と 中×2 を持っていて、5筒か中が来れば和了。',
+    keywords: 'しゃんぽん しゃぼ 双礎 双碰 shanpon shabo 待ち 0符 対子',
+  },
+  {
+    id: 'wait_kanchan',
+    category: 'wait',
+    term: '嵌張待ち',
+    reading: 'カンチャンまち',
+    summary: '1つ飛びの2枚のあいだ（真ん中の牌）を待つ形。和了すると +2符つきます。',
+    example: '例：4・6索を持って 5索 を待つ形。',
+    keywords: 'かんちゃん kanchan 待ち 2符 間待ち',
+  },
+  {
+    id: 'wait_penchan',
+    category: 'wait',
+    term: '辺張待ち',
+    reading: 'ペンチャンまち',
+    summary: '端の2枚（1・2 または 8・9）で片側しか待てない形。和了すると +2符つきます。',
+    example: '例：1・2萬で 3萬 待ち、または 8・9筒で 7筒 待ち。',
+    keywords: 'ぺんちゃん penchan 待ち 2符 端待ち',
+  },
+  {
+    id: 'wait_tanki',
+    category: 'wait',
+    term: '単騎待ち',
+    reading: 'タンキまち',
+    summary: '4つの面子がすでに完成しており、雀頭（アタマ）のペアを作るための1枚を待つ形。和了すると +2符つきます。',
+    example: '例：白が1枚だけ残っていて、もう1枚の白を待つ形。',
+    keywords: 'たんき tanki 待ち 2符 頭待ち 雀頭',
+  },
+  {
+    id: 'wait_kokushi13',
+    category: 'wait',
+    term: '十三面待ち',
+    reading: 'ジュウサンメンまち',
+    summary: '国士無双で1・9・字牌の全13種が1枚ずつ揃い、どれを引いても和了できる待ち形。ダブル役満ルール対象。',
+    example: '例：1・9萬、1・9筒、1・9索、東・南・西・北・白・發・中が各1枚。',
+    keywords: 'じゅうさんめん kokushi13 国士無双',
+  },
+
+  // 牌の種類
+  {
+    id: 'tile_chunchan',
+    category: 'tiles',
+    term: '中張牌',
+    reading: 'チュンチャンパイ（中張＝チュンチャン）',
+    summary: '数牌の 2〜8 の牌のこと。端（1・9）や字牌より刻子や槓子の符が半分になります。断幺九（タンヤオ）は中張牌だけで作る役です。',
+    example: '例：2〜8萬、2〜8筒、2〜8索。',
+    keywords: 'ちゅんちゃん タンヤオ 2 8 数牌 符',
+  },
+  {
+    id: 'tile_yaochuu',
+    category: 'tiles',
+    term: '么九牌（幺九牌）',
+    reading: 'ヤオチュウハイ（么九＝ヤオチュウ）',
+    summary: '数牌の 1・9 と字牌（東南西北白發中）をあわせた総称。刻子・槓子の符が中張牌の2倍になります。「么」と「幺」は同じ意味です。',
+    example: '例：1萬・9萬・1筒・9筒・1索・9索・東・南・西・北・白・發・中。',
+    keywords: 'やおちゅう 幺九 么九 1 9 字牌 老頭牌 符',
+  },
+  {
+    id: 'tile_suupai',
+    category: 'tiles',
+    term: '数牌',
+    reading: 'シューパイ',
+    summary: '数字（1〜9）が書かれた萬子・筒子・索子の3種類の牌のこと。字牌と対比して使われます。',
+    example: '例：1〜9萬、1〜9筒、1〜9索（各4枚で計108枚）。',
+    keywords: 'しゅーぱい すうぱい 数字 牌',
+  },
+  {
+    id: 'tile_manzu',
+    category: 'tiles',
+    term: '萬子',
+    reading: 'マンズ（MPSZ記法：m）',
+    summary: '漢数字と「萬」が描かれた数牌。MPSZ記法では数字の後ろに「m」を付けて表します。',
+    example: '例：123m（一萬・二萬・三萬）、0m（赤五萬）。',
+    keywords: 'まんず わんず m 万子',
+  },
+  {
+    id: 'tile_pinzu',
+    category: 'tiles',
+    term: '筒子',
+    reading: 'ピンズ（MPSZ記法：p）',
+    summary: '丸い模様が描かれた数牌。MPSZ記法では数字の後ろに「p」を付けて表します。',
+    example: '例：456p（四筒・五筒・六筒）、0p（赤五筒）。',
+    keywords: 'ぴんず p 筒子',
+  },
+  {
+    id: 'tile_souzu',
+    category: 'tiles',
+    term: '索子',
+    reading: 'ソーズ（MPSZ記法：s）',
+    summary: '竹の模様（一索は鳥）が描かれた数牌。MPSZ記法では数字の後ろに「s」を付けて表します。',
+    example: '例：789s（七索・八索・九索）、0s（赤五索）。',
+    keywords: 'そーず s 索子',
+  },
+  {
+    id: 'tile_jihai',
+    category: 'tiles',
+    term: '字牌',
+    reading: 'ジハイ（MPSZ記法：z）',
+    summary: '風牌（東・南・西・北）と三元牌（白・發・中）の合計7種の牌。順子（階段）にはできません。',
+    example: '例：1z=東、2z=南、3z=西、4z=北、5z=白、6z=發、7z=中。',
+    keywords: 'じはい z 風牌 三元牌',
+  },
+  {
+    id: 'tile_routou',
+    category: 'tiles',
+    term: '老頭牌',
+    reading: 'ロウトウハイ',
+    summary: '字牌を除いた数牌の 1 と 9 のみのこと。すべて老頭牌だけで和了すると清老頭（役満）になります。',
+    example: '例：1萬・9萬・1筒・9筒・1索・9索。',
+    keywords: 'ろうとうはい 1 9 端牌',
+  },
+  {
+    id: 'tile_sangen',
+    category: 'tiles',
+    term: '三元牌',
+    reading: 'サンゲンパイ',
+    summary: '白（ハク）・發（ハツ）・中（チュン）の3種。誰にとっても3枚揃えると役牌1翻、雀頭だと +2符になります。',
+    example: '例：白×3（ポンでもOK）で1翻。',
+    keywords: 'さんげんぱい 白 發 中 ハク ハツ チュン',
+  },
+  {
+    id: 'tile_round_wind',
+    category: 'tiles',
+    term: '場風牌',
+    reading: 'バカゼハイ（ばかぜ）',
+    summary: '今の局の「場」を表す風牌（東場なら東、南場なら南）。全員にとって役牌1翻、雀頭なら +2符。',
+    example: '例：東場では「東」が場風牌。',
+    keywords: 'ばかぜ 東場 南場 風牌',
+  },
+  {
+    id: 'tile_seat_wind',
+    category: 'tiles',
+    term: '自風牌',
+    reading: 'ジカゼハイ（じかぜ）',
+    summary: '自分の席の風牌（親は必ず東、子は南・西・北）。自分だけ役牌1翻、雀頭なら +2符。',
+    example: '例：南家の子なら「南」が自風牌。',
+    keywords: 'じかぜ 親 子 東家 南家',
+  },
+  {
+    id: 'tile_double_wind',
+    category: 'tiles',
+    term: '連風牌',
+    reading: 'レンプウハイ（ダブ東・ダブ南など）',
+    summary: '場風と自風が同じ風牌（例：東場の親の「東」）。3枚揃えると2翻、雀頭は標準ルールで +4符（設定で2符に変更可）。',
+    example: '例：東場・親（東家）で東をポンすると2翻。',
+    keywords: 'れんぷうはい ダブ東 ダブ南 雀頭 4符',
+  },
+  {
+    id: 'tile_otakaze',
+    category: 'tiles',
+    term: 'オタ風（客風牌）',
+    reading: 'オタかぜ / キャクフウハイ',
+    summary: '場風でも自風でもない風牌のこと。3枚揃えても役にならず、雀頭にしても符は +0符です。',
+    example: '例：東場・南家にとっての「西」「北」。',
+    keywords: 'おたかぜ 客風 役にならない風',
+  },
+  {
+    id: 'tile_dora',
+    category: 'tiles',
+    term: 'ドラ・ドラ表示牌',
+    reading: 'ドラ / ドラひょうじはい',
+    summary: '持っているだけで1枚につき1翻増えるボーナス牌（ただしドラだけでは役なしのため和了不可）。表示牌の「次の牌」が実際のドラです。',
+    example: '例：表示牌が 2萬 ならドラは 3萬、9萬 なら 1萬、東 なら 南、中 なら 白。',
+    keywords: 'どら 表示牌 ボーナス 翻',
+  },
+  {
+    id: 'tile_ura',
+    category: 'tiles',
+    term: '裏ドラ',
+    reading: 'うらドラ',
+    summary: '表ドラ表示牌の下にある牌を、立直（またはダブル立直）して和了したときだけめくって加算するドラ。',
+    example: '例：立直していない（ダマテンや鳴き）場合は枚数を入力しても加算されません。',
+    keywords: 'うらどら 立直 リーチ',
+  },
+  {
+    id: 'tile_aka',
+    category: 'tiles',
+    term: '赤ドラ',
+    reading: 'あかドラ',
+    summary: '通常の5萬・5筒・5索の一部が赤色に塗られた特別な牌。常に1枚につきドラ1翻として扱われます。',
+    example: '例：MPSZ記法では 0m・0p・0s と表記します。',
+    keywords: 'あかどら 赤5 0m 0p 0s',
+  },
+
+  // 鳴き・面子
+  {
+    id: 'meld_menzen',
+    category: 'melds',
+    term: '門前',
+    reading: 'メンゼン',
+    summary: 'チー・ポン・明槓をしていない（鳴いていない）状態。暗槓（アンカン）は門前のまま扱われます。立直・平和などは門前限定です。',
+    example: '例：1度でもチーやポンをすると門前ではなくなります。',
+    keywords: 'めんぜん 鳴きなし 門前限定',
+  },
+  {
+    id: 'meld_furo',
+    category: 'melds',
+    term: '副露（鳴き）',
+    reading: 'フーロ（なき）',
+    summary: '他家の捨て牌をもらって面子を公開すること（チー・ポン・明槓）。副露ありだと一部の役が1翻下がります（喰い下がり）。',
+    example: '例：混一色は門前3翻ですが、副露すると2翻になります。',
+    keywords: 'ふーろ 鳴き なき 喰い下がり',
+  },
+  {
+    id: 'meld_mentsu',
+    category: 'melds',
+    term: '面子',
+    reading: 'メンツ',
+    summary: '和了形を作る3枚組（カンなら4枚組）のこと。通常は「4面子＋1雀頭（2枚）」の14枚で和了します。',
+    example: '例：順子（1・2・3）・刻子（5・5・5）・槓子（白×4）はいずれも面子です。',
+    keywords: 'めんつ 組 4面子',
+  },
+  {
+    id: 'meld_shuntsu',
+    category: 'melds',
+    term: '順子',
+    reading: 'シュンツ',
+    summary: '同じ種類の数牌が3枚連続した組み合わせ（階段）。符はつねに +0符です。',
+    example: '例：2・3・4萬、6・7・8索。',
+    keywords: 'しゅんつ 連続 階段 0符',
+  },
+  {
+    id: 'meld_koutsu',
+    category: 'melds',
+    term: '刻子',
+    reading: 'コーツ',
+    summary: '同じ牌が3枚揃った組み合わせ。明刻（鳴いたもの）か暗刻（自力）、中張か么九かで符が変わります。',
+    example: '例：4・4・4筒、中・中・中。',
+    keywords: 'こーつ 3枚 明刻 暗刻',
+  },
+  {
+    id: 'meld_minkou',
+    category: 'melds',
+    term: '明刻',
+    reading: 'ミンコウ',
+    summary: 'ポンして作った3枚組、またはロン和了の牌で完成した3枚組のこと。中張は +2符、么九は +4符。',
+    example: '例：ロンで双碰待ちを和了した場合、その刻子は明刻扱い（+2 or +4符）になります。',
+    keywords: 'みんこう ポン ロン完成 刻子 符',
+  },
+  {
+    id: 'meld_ankou',
+    category: 'melds',
+    term: '暗刻',
+    reading: 'アンコウ',
+    summary: '鳴かずに自分の手牌の中だけで揃えた3枚組（ツモ和了で完成したものを含む）。中張は +4符、么九は +8符。',
+    example: '例：手の中で自力に 9萬 を3枚揃えると暗刻（么九 +8符）。',
+    keywords: 'あんこう 3枚 自力 刻子 符',
+  },
+  {
+    id: 'meld_kantsu',
+    category: 'melds',
+    term: '槓子',
+    reading: 'カンツ',
+    summary: '同じ牌を4枚揃えてカン（槓）した組。通常の面子1つ分に数えられ、新しいドラ表示牌がめくられます。',
+    example: '例：明槓（ミンカン）と暗槓（アンカン）があります。',
+    keywords: 'かんつ カン 4枚 明槓 暗槓',
+  },
+  {
+    id: 'meld_minkan',
+    category: 'melds',
+    term: '明槓',
+    reading: 'ミンカン',
+    summary: '他家の捨て牌で4枚にする（大明槓）か、ポンした組に自分で4枚目を足す（加槓）カン。門前が崩れ、中張 +8符・么九 +16符。',
+    example: '例：他家が捨てた 2索 を3枚持ちでカンする形。',
+    keywords: 'みんかん 大明槓 加槓 槓子 符',
+  },
+  {
+    id: 'meld_ankan',
+    category: 'melds',
+    term: '暗槓',
+    reading: 'アンカン',
+    summary: '手牌の中だけで同じ牌を4枚揃えて宣言するカン。門前は維持され、中張 +16符・么九 +32符と高くなります。',
+    example: '例：自力で 發 を4枚揃えて暗槓すると +32符（ほぼそれだけで符が跳ね上がります）。',
+    keywords: 'あんかん カン 門前維持 槓子 符',
+  },
+  {
+    id: 'meld_chi',
+    category: 'melds',
+    term: 'チー',
+    reading: 'チー',
+    summary: '左隣（上家）が捨てた牌をもらって順子（連続3枚）を作る鳴き。字牌ではできません。',
+    example: '例：2・3萬を持っているときに上家が 4萬 を捨てたらチー可能。',
+    keywords: 'ちー 順子 鳴き',
+  },
+  {
+    id: 'meld_pon',
+    category: 'melds',
+    term: 'ポン',
+    reading: 'ポン',
+    summary: '誰の捨て牌でも、手牌に同じ牌が2枚あればもらって刻子（3枚組）にできる鳴き。',
+    example: '例：白を2枚持っているときに他家の白をポンすると役牌1翻確定。',
+    keywords: 'ぽん 刻子 鳴き',
+  },
+  {
+    id: 'meld_pair',
+    category: 'melds',
+    term: '雀頭（アタマ）',
+    reading: 'ジャントウ（あたまと呼ばれます）',
+    summary: '4面子＋1雀頭で和了するときの「同じ牌2枚組」。役牌（白・發・中・場風・自風）なら +2符、連風牌なら +4符（設定により+2符）。',
+    example: '例：1・2・3m 4・5・6p 7・8・9s 白・白・白 ＋ [5s・5s]（これが雀頭）。',
+    keywords: 'じゃんとう あたま 頭 対子 2枚 符',
+  },
+  {
+    id: 'meld_toitsu',
+    category: 'melds',
+    term: '対子',
+    reading: 'トイツ',
+    summary: 'まったく同じ牌が2枚揃った組のこと。雀頭も対子の一種で、7組集めると七対子（チートイツ）になります。',
+    example: '例：8筒・8筒。',
+    keywords: 'といつ ペア 2枚 七対子',
+  },
+  {
+    id: 'meld_riipai',
+    category: 'melds',
+    term: '理牌',
+    reading: 'リーパイ',
+    summary: 'バラバラに並んだ手牌を、種類（萬・筒・索・字）や数字の順に並べ替えること。',
+    example: '例：アプリの手牌トレイにある「理牌」ボタンで自動整列できます。',
+    keywords: 'りーぱい 整列 並べ替え',
+  },
+  {
+    id: 'meld_tenpai',
+    category: 'melds',
+    term: '聴牌',
+    reading: 'テンパイ',
+    summary: 'あと1枚必要な牌（待ち牌）が来れば和了になる13枚の状態。この状態で門前なら立直できます。',
+    example: '例：アプリで13枚入力すると待ち牌を自動表示します。',
+    keywords: 'てんぱい 待ち リーチ',
+  },
+  {
+    id: 'meld_hora',
+    category: 'melds',
+    term: '和了',
+    reading: 'ホーラ / アガリ',
+    summary: '役を満たしたうえで完成形（14枚）にして勝つこと。自分のツモで和了を「ツモ」、他家の捨て牌で和了を「ロン」といいます。',
+    example: '例：和了方法＝ロン または ツモ。',
+    keywords: 'ほーら あがり ロン ツモ',
+  },
+
+  // 翻・符・点数
+  {
+    id: 'score_han',
+    category: 'scoring',
+    term: '翻',
+    reading: 'ハン（りゃん・ふぁんとも）',
+    summary: '成立した役やドラの価値を表す単位。1翻増えるごとに基本点が約2倍になります（5翻以上は満貫などの固定点）。',
+    example: '例：立直（1翻）＋平和（1翻）＋ドラ（1翻）＝計3翻。',
+    keywords: 'はん 翻数 役 ドラ',
+  },
+  {
+    id: 'score_fu',
+    category: 'scoring',
+    term: '符',
+    reading: 'フ',
+    summary: '手牌の形（面子の種類・雀頭・待ち形・ロン/ツモ）で決まる基礎点数。合計して10の位に切り上げます（25符七対子のみ例外）。',
+    example: '例：26符 → 切り上げて 30符、34符 → 切り上げて 40符。',
+    keywords: 'ふ 符計算 切り上げ 符数',
+  },
+  {
+    id: 'score_futei',
+    category: 'scoring',
+    term: '副底',
+    reading: 'フーテイ',
+    summary: '誰の和了にも最初から付く「基本符」のこと。通常は +20符 から計算を始めます（七対子25符固定・役満は計算なし）。',
+    example: '例：副底20符 ＋ 門前ロン10符 ＝ 合計30符。',
+    keywords: 'ふーてい 基本符 20符',
+  },
+  {
+    id: 'score_menzenkafu',
+    category: 'scoring',
+    term: '門前加符',
+    reading: 'メンゼンかふ',
+    summary: '鳴かずに（門前で）ロン和了したときだけ付くボーナス符（+10符）。ツモ和了の場合は代わりにツモ符 +2符 が付きます。',
+    example: '例：副底20符＋門前加符10符＝30符。',
+    keywords: 'めんぜんかふ 門前ロン 10符',
+  },
+  {
+    id: 'score_kuipinfu',
+    category: 'scoring',
+    term: '喰い平和形特例',
+    reading: 'くいピンフがたとくれい',
+    summary: '鳴いた手で他の符が一切付かない（副底20符のみの）ロン和了は、特別に +10符 して 30符 として計算するルール。',
+    example: '例：喰いタンで両面待ち・順子のみをロンした場合も30符になります。',
+    keywords: 'くいぴんふ 20符 30符 ロン 特例',
+  },
+  {
+    id: 'score_kuisagari',
+    category: 'scoring',
+    term: '喰い下がり',
+    reading: 'くいさがり',
+    summary: 'チー・ポン・明槓で鳴くと、本来の翻数より1翻減るルールのこと。混一色・清一色・三色同順・一気通貫・チャンタ・純チャンが該当します。',
+    example: '例：混一色（門前3翻 → 副露2翻）、一気通貫（門前2翻 → 副露1翻）。',
+    keywords: 'くいさがり 副露 鳴き 1翻下がる',
+  },
+  {
+    id: 'score_kuitan',
+    category: 'scoring',
+    term: '喰いタン',
+    reading: 'くいタン',
+    summary: '鳴いた状態で断幺九（タンヤオ）を認めるルールのこと。設定ダイアログで「あり／なし」を切り替えられます。',
+    example: '例：2〜8萬をチーして1翻の断幺九を和了する。',
+    keywords: 'くいたん 断幺九 タンヤオ ルール',
+  },
+  {
+    id: 'score_kiriage',
+    category: 'scoring',
+    term: '切り上げ満貫',
+    reading: 'きりあげまんがん',
+    summary: '本来は満貫のすぐ手前になる「30符4翻（子7,700/親11,600）」と「60符3翻」を満貫（子8,000/親12,000）扱いにするルール。設定で切替可。',
+    example: '例：切り上げONなら 30符4翻＝8,000点（親12,000点）。',
+    keywords: 'きりあげ 満貫 30符4翻 60符3翻',
+  },
+  {
+    id: 'score_kouten',
+    category: 'scoring',
+    term: '高点法',
+    reading: 'こうてんほう',
+    summary: '同じ手牌が複数の面子分解や役として解釈できるとき、プレイヤーにとって最も点数が高くなる解釈を採用するルール。',
+    example: '例：二盃口（3翻）と七対子（2翻）の両方にとれる場合は二盃口を採用。',
+    keywords: 'こうてんほう 最大 点数 解釈',
+  },
+  {
+    id: 'score_tiers',
+    category: 'scoring',
+    term: '満貫〜数え役満',
+    reading: 'まんがん〜かぞえやくまん',
+    summary: '5翻以上は符に関係なく固定点（子ロン／親ロン）：満貫(5翻) 8,000/12,000、跳満(6-7翻) 12,000/18,000、倍満(8-10翻) 16,000/24,000、三倍満(11-12翻) 24,000/36,000、数え役満(13翻〜) 32,000/48,000。',
+    example: '例：4翻でも40符以上（3翻なら70符以上）は満貫になります。',
+    keywords: 'まんがん はねまん ばいまん さんばいまん かぞえやくまん',
+  },
+  {
+    id: 'score_honba',
+    category: 'scoring',
+    term: '本場',
+    reading: 'ホンバ（積み棒）',
+    summary: '親が連荘したり流局した回数。和了すると 1本場につき +300点（ツモ時は各自 +100点）が上乗せされます。',
+    example: '例：2本場でロン和了すると +600点。',
+    keywords: 'ほんば 積み棒 300点',
+  },
+  {
+    id: 'score_riichi_sticks',
+    category: 'scoring',
+    term: '供託リーチ棒',
+    reading: 'キョウタクリーチぼう',
+    summary: '場に出されたまま残っている1,000点棒の本数。和了した人が 1本あたり +1,000点 を総取りします。',
+    example: '例：リーチ棒が2本供託されていれば +2,000点。',
+    keywords: 'きょうたく リーチ棒 1000点',
+  },
+];
+function getYakuMeta(yakuId, { isTsumo = false, roundWind = 27, seatWind = 28 } = {}) {
+  if (yakuId === 'haitei') {
+    return isTsumo
+      ? {
+          yomi: 'ハイテイモユエ（ハイテイ）',
+          shortYomi: 'ハイテイ',
+          desc: '山の最後の1枚（海底牌）を自分でツモって和了すると成立する1翻役。',
+        }
+      : {
+          yomi: 'ホウテイラオユイ（ホウテイ）',
+          shortYomi: 'ホウテイ',
+          desc: '局の最後の捨て牌（河底牌）でロン和了すると成立する1翻役。',
+        };
+  }
+  const base = YAKU_READING_DESC[yakuId];
+  if (!base) return { yomi: '', shortYomi: '', desc: '' };
+  if (yakuId === 'yakuhai_round') {
+    const w = { 27: '東', 28: '南', 29: '西', 30: '北' }[roundWind] || '東';
+    return {
+      ...base,
+      desc: `場風（${w}場）の「${w}」を3枚または4枚揃えた役牌。鳴いても1翻。`,
+    };
+  }
+  if (yakuId === 'yakuhai_seat') {
+    const w = { 27: '東', 28: '南', 29: '西', 30: '北' }[seatWind] || '南';
+    return {
+      ...base,
+      desc: `自風（${w}家）の「${w}」を3枚または4枚揃えた役牌。鳴いても1翻。`,
+    };
+  }
+  return base;
+}
+
+const YAKU_META_BY_NAME_CACHE = new Map();
+for (const yaku of YAKU_CATALOG) {
+  const m = YAKU_READING_DESC[yaku.id];
+  if (m) {
+    YAKU_META_BY_NAME_CACHE.set(yaku.name, { yomi: m.yomi, desc: m.desc });
+  }
+}
+function getYakuMetaByName(displayName) {
+  const name = String(displayName || '').trim();
+  if (!name) return { yomi: '', desc: '' };
+  if (name === 'ドラ') {
+    return { yomi: 'ドラ', desc: '表ドラ表示牌の次の牌。持っている枚数だけ翻が増えます（役なし和了は不可）。' };
+  }
+  if (name === '裏ドラ') {
+    return { yomi: 'うらドラ', desc: '立直時のみ有効。裏ドラ表示牌の次の牌を枚数ぶん加算します。' };
+  }
+  if (name === '赤ドラ') {
+    return { yomi: 'あかドラ', desc: '赤5萬・赤5筒・赤5索。常に1枚につき1翻として加算されます。' };
+  }
+  if (name === '海底摸月') {
+    return { yomi: 'ハイテイモユエ（ハイテイ）', desc: '山の最後の1枚でツモ和了する1翻役。' };
+  }
+  if (name === '河底撈魚') {
+    return { yomi: 'ホウテイラオユイ（ホウテイ）', desc: '局の最後の捨て牌でロン和了する1翻役。' };
+  }
+  if (name.startsWith('場風・')) {
+    const w = name.slice(3);
+    return { yomi: 'バカゼ', desc: `場風の「${w}」を3枚（または4枚）揃えた役牌。` };
+  }
+  if (name.startsWith('自風・')) {
+    const w = name.slice(3);
+    return { yomi: 'ジカゼ', desc: `自風の「${w}」を3枚（または4枚）揃えた役牌。` };
+  }
+  return YAKU_META_BY_NAME_CACHE.get(name) || { yomi: '', desc: '' };
+}
+function getAllGlossaryEntries() {
+  const yakuEntries = YAKU_CATALOG.map((y) => {
+    const meta = YAKU_READING_DESC[y.id] || { yomi: '', desc: '' };
+    let hanNote = '';
+    if (y.yakuman) {
+      hanNote = y.doubleEligible ? '役満（ルールによりダブル役満）' : '役満';
+    } else if (y.menzenOnly) {
+      hanNote = `門前限定 ${y.closedHan}翻`;
+    } else if (y.closedHan !== y.openHan) {
+      hanNote = `門前 ${y.closedHan}翻 / 副露 ${y.openHan}翻`;
+    } else {
+      hanNote = `${y.closedHan}翻（鳴き可）`;
+    }
+    return {
+      id: `yaku_${y.id}`,
+      category: 'yaku',
+      term: y.name,
+      reading: meta.yomi,
+      summary: meta.desc,
+      example: hanNote,
+      keywords: `${y.name} ${meta.yomi} ${meta.shortYomi || ''} ${hanNote}`,
+    };
+  });
+  return [...MAHJONG_GLOSSARY, ...yakuEntries];
+}
+function normalizeSearchText(str) {
+  return String(str || '')
+    .toLowerCase()
+    .replace(/[\u3041-\u3096]/g, (ch) => String.fromCharCode(ch.charCodeAt(0) + 0x60))
+    .replace(/\s+/g, '');
+}
+
+const FU_RUBY_MAP = {
+  嵌張待ち: 'カンチャンまち',
+  辺張待ち: 'ペンチャンまち',
+  単騎待ち: 'タンキまち',
+  連風牌: 'レンプウハイ',
+  門前加符: 'メンゼンかふ',
+  喰い平和: 'くいピンフ',
+  国士無双: 'コクシムソウ',
+  七対子: 'チートイツ',
+  副底: 'フーテイ',
+  明刻: 'ミンコウ',
+  暗刻: 'アンコウ',
+  明槓: 'ミンカン',
+  暗槓: 'アンカン',
+  么九: 'ヤオチュウ',
+  中張: 'チュンチャン',
+  雀頭: 'ジャントウ',
+  場風: 'バカゼ',
+  自風: 'ジカゼ',
+  平和: 'ピンフ',
+  役満: 'ヤクマン',
+};
+
+const FU_RUBY_REGEX = new RegExp(
+  Object.keys(FU_RUBY_MAP)
+    .sort((a, b) => b.length - a.length)
+    .join('|'),
+  'g'
+);
+function formatFuLabelWithReadings(label) {
+  const escaped = escapeGlossaryHtml(label);
+  return escaped.replace(
+    FU_RUBY_REGEX,
+    (term) => `<ruby>${term}<rt>${FU_RUBY_MAP[term]}</rt></ruby>`
+  );
+}
+function renderYakuRubyHtml(yaku, displayName, meta) {
+  if (yaku.id === 'yakuhai_round' || yaku.id === 'yakuhai_seat') {
+    const idx = displayName.indexOf('・');
+    if (idx > 0) {
+      const prefix = escapeGlossaryHtml(displayName.slice(0, idx));
+      const rest = escapeGlossaryHtml(displayName.slice(idx));
+      const rt = yaku.id === 'yakuhai_round' ? 'バカゼ' : 'ジカゼ';
+      return `<ruby>${prefix}<rt>${rt}</rt></ruby>${rest}`;
+    }
+  }
+  if (yaku.id === 'yakuhai_haku' || yaku.id === 'yakuhai_hatsu' || yaku.id === 'yakuhai_chun') {
+    const parts = displayName.split('・');
+    if (parts.length === 2) {
+      return `<ruby>${escapeGlossaryHtml(parts[0])}<rt>ヤクハイ</rt></ruby>・<ruby>${escapeGlossaryHtml(parts[1])}<rt>${escapeGlossaryHtml(meta.shortYomi)}</rt></ruby>`;
+    }
+  }
+  if (yaku.id === 'doubleRiichi') {
+    return `ダブル<ruby>立直<rt>リーチ</rt></ruby>`;
+  }
+  if (yaku.id === 'riichi') {
+    return `<ruby>立直<rt>リーチ</rt></ruby>`;
+  }
+  const rtText = meta?.shortYomi || '';
+  if (!rtText) return escapeGlossaryHtml(displayName);
+  return `<ruby>${escapeGlossaryHtml(displayName)}<rt>${escapeGlossaryHtml(rtText)}</rt></ruby>`;
+}
+
+
 // ===== src/tile-svg.js =====
 /**
  * 日本式麻雀牌 SVG レンダラー & Canvas 2D 描画ヘルパー
@@ -5442,6 +6858,7 @@ function slotsToMpsz(slots) {
 
 
 
+
 const YAKU_QUICK_PRESETS = [
   {
     id: 'riichi_pinfu_tsumo',
@@ -5503,14 +6920,14 @@ const YAKU_QUICK_PRESETS = [
 const MANUAL_FU_OPTIONS = [20, 25, 30, 40, 50, 60, 70, 80, 90, 100, 110];
 
 const FU_MELD_STEPPERS = [
-  { key: 'minkouSimple', label: '中張 明刻 (+2)' },
-  { key: 'minkouYaochuu', label: '么九 明刻 (+4)' },
-  { key: 'ankouSimple', label: '中張 暗刻 (+4)' },
-  { key: 'ankouYaochuu', label: '么九 暗刻 (+8)' },
-  { key: 'minkanSimple', label: '中張 明槓 (+8)' },
-  { key: 'minkanYaochuu', label: '么九 明槓 (+16)' },
-  { key: 'ankanSimple', label: '中張 暗槓 (+16)' },
-  { key: 'ankanYaochuu', label: '么九 暗槓 (+32)' },
+  { key: 'minkouSimple', label: '中張 明刻 (+2)', sub: 'チュンチャン・ミンコウ（2〜8のポン等）' },
+  { key: 'minkouYaochuu', label: '么九 明刻 (+4)', sub: 'ヤオチュウ・ミンコウ（1・9・字のポン等）' },
+  { key: 'ankouSimple', label: '中張 暗刻 (+4)', sub: 'チュンチャン・アンコウ（2〜8の自力3枚）' },
+  { key: 'ankouYaochuu', label: '么九 暗刻 (+8)', sub: 'ヤオチュウ・アンコウ（1・9・字の自力3枚）' },
+  { key: 'minkanSimple', label: '中張 明槓 (+8)', sub: 'チュンチャン・ミンカン（2〜8の鳴き4枚）' },
+  { key: 'minkanYaochuu', label: '么九 明槓 (+16)', sub: 'ヤオチュウ・ミンカン（1・9・字の鳴き4枚）' },
+  { key: 'ankanSimple', label: '中張 暗槓 (+16)', sub: 'チュンチャン・アンカン（2〜8の門前4枚）' },
+  { key: 'ankanYaochuu', label: '么九 暗槓 (+32)', sub: 'ヤオチュウ・アンカン（1・9・字の門前4枚）' },
 ];
 
 const PRESET_HANDS = [
@@ -5587,13 +7004,13 @@ const PRESET_HANDS = [
 ];
 
 const WAIT_LABELS = {
-  ryanmen: '両面待ち',
-  kanchan: '嵌張待ち',
-  penchan: '辺張待ち',
-  tanki: '単騎待ち',
-  shanpon: '双碰待ち',
-  kokushi: '国士待ち',
-  kokushi13: '十三面待ち',
+  ryanmen: '両面待ち（リャンメン：例 2・3→1・4）',
+  kanchan: '嵌張待ち（カンチャン：例 4・6→5）',
+  penchan: '辺張待ち（ペンチャン：例 1・2→3）',
+  tanki: '単騎待ち（タンキ：雀頭の1枚待ち）',
+  shanpon: '双碰待ち（シャンポン：対子2組待ち）',
+  kokushi: '国士待ち（コクシ）',
+  kokushi13: '十三面待ち（ジュウサンメン）',
 };
 
 const MELD_LABELS = {
@@ -5680,7 +7097,10 @@ const state = {
     fuParts: { ...DEFAULT_FU_PARTS },
     redDora: 0,
     yakumanOpen: false,
+    showYakuDesc: false,
   },
+  glossaryCategory: 'all',
+  glossaryQuery: '',
 };
 
 const els = {};
@@ -5690,6 +7110,7 @@ function cacheElements() {
     'brand-emblem',
     'preset-bar',
     'hand-tray-section',
+    'btn-open-glossary',
     'btn-open-settings',
     'btn-reset-all',
     'tray-count-badge',
@@ -5705,6 +7126,7 @@ function cacheElements() {
     'panel-manual',
     'panel-photo',
     'panel-yaku',
+    'btn-toggle-yaku-desc',
     'btn-clear-yaku',
     'yaku-preset-bar',
     'yaku-groups',
@@ -5717,6 +7139,11 @@ function cacheElements() {
     'label-yaku-double-wind',
     'dora-mode-toggle',
     'dora-yaku-note',
+    'glossary-dialog',
+    'btn-close-glossary',
+    'glossary-search',
+    'glossary-cats',
+    'glossary-list',
     'target-pills',
     'meld-builder-banner',
     'picker-suits',
@@ -6183,10 +7610,10 @@ function renderManualPicker() {
   const usedRef = isIndMode ? allUsed : handUsed;
 
   const groups = [
-    { label: '萬子', suit: 'm', items: [0, 1, 2, 3, 4, 'r4', 5, 6, 7, 8] },
-    { label: '筒子', suit: 'p', items: [9, 10, 11, 12, 13, 'r13', 14, 15, 16, 17] },
-    { label: '索子', suit: 's', items: [18, 19, 20, 21, 22, 'r22', 23, 24, 25, 26] },
-    { label: '字牌', suit: 'z', items: [27, 28, 29, 30, 31, 32, 33] },
+    { label: '<ruby>萬子<rt>マンズ</rt></ruby>', suit: 'm', items: [0, 1, 2, 3, 4, 'r4', 5, 6, 7, 8] },
+    { label: '<ruby>筒子<rt>ピンズ</rt></ruby>', suit: 'p', items: [9, 10, 11, 12, 13, 'r13', 14, 15, 16, 17] },
+    { label: '<ruby>索子<rt>ソーズ</rt></ruby>', suit: 's', items: [18, 19, 20, 21, 22, 'r22', 23, 24, 25, 26] },
+    { label: '<ruby>字牌<rt>ジハイ</rt></ruby>', suit: 'z', items: [27, 28, 29, 30, 31, 32, 33] },
   ];
 
   els['picker-suits'].innerHTML = groups
@@ -6326,15 +7753,29 @@ function renderConditionsPanel(scoreResult) {
   // Flags
   const kanExists = isYakuTab ? true : state.melds.some((m) => m.type === 'minkan' || m.type === 'ankan');
   const flagDefs = [
-    { key: 'riichi', label: '立直', disabled: !isMenzen },
-    { key: 'doubleRiichi', label: 'ダブル立直', disabled: !isMenzen },
-    { key: 'ippatsu', label: '一発', disabled: !activeRiichi },
-    { key: 'rinshan', label: '嶺上開花', disabled: !state.isTsumo || !kanExists },
-    { key: 'chankan', label: '槍槓', disabled: state.isTsumo },
-    { key: 'haitei', label: state.isTsumo ? '海底摸月' : '河底撈魚', disabled: false },
+    { key: 'riichi', label: '<ruby>立直<rt>リーチ</rt></ruby>', title: '立直（リーチ）：門前聴牌で1,000点棒を供託して宣言。裏ドラが有効になります', disabled: !isMenzen },
+    { key: 'doubleRiichi', label: 'ダブル<ruby>立直<rt>リーチ</rt></ruby>', title: 'ダブル立直（ダブリー）：1巡目・鳴きなしで宣言する立直（2翻）', disabled: !isMenzen },
+    { key: 'ippatsu', label: '<ruby>一発<rt>イッパツ</rt></ruby>', title: '一発（イッパツ）：立直宣言後1巡以内の鳴きなし和了（1翻）', disabled: !activeRiichi },
+    { key: 'rinshan', label: '<ruby>嶺上開花<rt>リンシャン</rt></ruby>', title: '嶺上開花（リンシャンカイホウ）：カンの補充牌でのツモ和了（1翻）', disabled: !state.isTsumo || !kanExists },
+    { key: 'chankan', label: '<ruby>槍槓<rt>チャンカン</rt></ruby>', title: '槍槓（チャンカン）：他家の加槓牌でのロン和了（1翻）', disabled: state.isTsumo },
+    {
+      key: 'haitei',
+      label: state.isTsumo
+        ? '<ruby>海底摸月<rt>ハイテイ</rt></ruby>'
+        : '<ruby>河底撈魚<rt>ホウテイ</rt></ruby>',
+      title: state.isTsumo
+        ? '海底摸月（ハイテイモユエ）：山の最後の1枚でツモ和了（1翻）'
+        : '河底撈魚（ホウテイラオユイ）：最後の捨て牌でロン和了（1翻）',
+      disabled: false,
+    },
     {
       key: state.isDealer ? 'tenhou' : 'chiihou',
-      label: state.isDealer ? '天和' : '地和',
+      label: state.isDealer
+        ? '<ruby>天和<rt>テンホウ</rt></ruby>'
+        : '<ruby>地和<rt>チーホウ</rt></ruby>',
+      title: state.isDealer
+        ? '天和（テンホウ）：親の配牌14枚での和了（役満）'
+        : '地和（チーホウ）：子の1巡目ツモ和了（役満）',
       disabled: isYakuTab
         ? !state.isTsumo || !isMenzen
         : !state.isTsumo || !isMenzen || state.melds.length > 0,
@@ -6345,9 +7786,9 @@ function renderConditionsPanel(scoreResult) {
     .map((f) => {
       const checked = isYakuTab ? state.yakuMode.selected.has(f.key) : Boolean(state.flags[f.key]);
       return `
-        <label class="flag-check ${f.disabled ? 'is-disabled' : ''}">
+        <label class="flag-check ${f.disabled ? 'is-disabled' : ''}" title="${escapeHtml(f.title)}">
           <input type="checkbox" data-flag="${f.key}" ${checked ? 'checked' : ''} ${f.disabled ? 'disabled' : ''}>
-          <span>${escapeHtml(f.label)}</span>
+          <span>${f.label}</span>
         </label>
       `;
     })
@@ -6378,9 +7819,9 @@ function renderScorePanel(res) {
       res.status === 'invalid'
         ? '入力エラー'
         : res.status === 'not_winning'
-        ? '和了形ではありません'
+        ? '和了（アガリ）形ではありません'
         : res.effectiveCount === 13 && res.waits?.length > 0
-        ? `聴牌（${res.waits.length}面待ち）`
+        ? `聴牌（テンパイ：${res.waits.length}面待ち）`
         : '牌を入力中';
     panel.innerHTML = `
       <div class="panel-heading"><span>翻・符・点数計算結果</span></div>
@@ -6430,7 +7871,7 @@ function renderScorePanel(res) {
   const hanFuLine = res.isYakuman
     ? `${escapeHtml(res.tier)}（${res.yakumanCount}倍）`
     : res.decomposition?.form === 'kokushi'
-    ? '国士無双'
+    ? '国士無双（コクシムソウ）'
     : `${res.totalHan}翻 / ${res.fu}符${res.doraHan > 0 ? `（うちドラ${res.doraHan}翻）` : ''}`;
 
   const warningsHtml =
@@ -6441,23 +7882,32 @@ function renderScorePanel(res) {
   const yakuListHtml =
     res.yakuList && res.yakuList.length > 0
       ? `<ul class="yaku-list">${res.yakuList
-          .map(
-            (y) => `
+          .map((y) => {
+            const meta = getYakuMetaByName(y.name);
+            const yomiHtml = meta.yomi ? `<span class="yaku-item-yomi">${escapeHtml(meta.yomi)}</span>` : '';
+            const descHtml = meta.desc ? `<span class="yaku-item-desc">${escapeHtml(meta.desc)}</span>` : '';
+            return `
               <li class="yaku-item ${y.isDora ? 'is-dora' : ''}">
-                <span>${escapeHtml(y.name)}</span>
+                <div class="yaku-item-text">
+                  <div class="yaku-item-head">
+                    <span class="yaku-item-name">${escapeHtml(y.name)}</span>
+                    ${yomiHtml}
+                  </div>
+                  ${descHtml}
+                </div>
                 <span class="yaku-han">${y.yakuman ? (y.yakuman >= 2 ? `${y.yakuman}倍役満` : '役満') : `${y.han}翻`}</span>
               </li>
-            `
-          )
+            `;
+          })
           .join('')}</ul>`
-      : `<p style="margin:0;font-size:0.82rem;color:var(--muted-foreground);">成立している役はありません。立直・役牌・断幺九などの条件を満たしてください。</p>`;
+      : `<p style="margin:0;font-size:0.82rem;color:var(--muted-foreground);">成立している役はありません。立直（リーチ）・役牌（ヤクハイ）・断幺九（タンヤオ）などの条件を満たしてください。</p>`;
 
   const fuRows = (res.fuBreakdown || [])
-    .map((b) => `<tr><td>${escapeHtml(b.label)}</td><td>+${b.fu}符</td></tr>`)
+    .map((b) => `<tr><td>${formatFuLabelWithReadings(b.label)}</td><td>+${b.fu}符</td></tr>`)
     .join('');
   const fuFooter =
     res.decomposition?.form === 'chiitoitsu'
-      ? `<tr><th scope="row">合計（七対子固定）</th><td>${res.fu}符</td></tr>`
+      ? `<tr><th scope="row">合計（<ruby>七対子<rt>チートイツ</rt></ruby>固定）</th><td>${res.fu}符</td></tr>`
       : res.rawFu !== res.fu
       ? `<tr><th scope="row">合計 ${res.rawFu}符 → 切り上げ</th><td>${res.fu}符</td></tr>`
       : `<tr><th scope="row">合計</th><td>${res.fu}符</td></tr>`;
@@ -6470,13 +7920,13 @@ function renderScorePanel(res) {
       const label =
         m.kind === 'kan'
           ? m.isOpen
-            ? '明槓'
-            : '暗槓'
+            ? '<ruby>明槓<rt>ミンカン</rt></ruby>'
+            : '<ruby>暗槓<rt>アンカン</rt></ruby>'
           : m.kind === 'koutsu'
           ? m.isOpen
-            ? '明刻'
-            : '暗刻'
-          : '順子';
+            ? '<ruby>明刻<rt>ミンコウ</rt></ruby>'
+            : '<ruby>暗刻<rt>アンコウ</rt></ruby>'
+          : '<ruby>順子<rt>シュンツ</rt></ruby>';
       return `
         <div class="decomp-group">
           <div class="decomp-group-tiles">${m.tiles.map((id) => `<span class="decomp-tile">${renderTileSvg(id, false, { decorative: true })}</span>`).join('')}</div>
@@ -6490,14 +7940,14 @@ function renderScorePanel(res) {
           <span class="decomp-tile">${renderTileSvg(d.pairId, false, { decorative: true })}</span>
           <span class="decomp-tile">${renderTileSvg(d.pairId, false, { decorative: true })}</span>
         </div>
-        <span class="decomp-tag">雀頭</span>
+        <span class="decomp-tag"><ruby>雀頭<rt>ジャントウ</rt></ruby></span>
       </div>
     `);
     decompHtml = `<div class="decomp-groups">${groups.join('')}</div><p style="margin:0.4rem 0 0;font-size:0.76rem;color:var(--muted-foreground);">待ち形：<strong>${escapeHtml(WAIT_LABELS[d.waitType] || d.waitType)}</strong>（高点法により自動選択）</p>`;
   } else if (d?.form === 'chiitoitsu') {
     decompHtml = `<div class="decomp-groups">${d.chiitoitsuPairs
       .map(
-        (id) => `<div class="decomp-group"><div class="decomp-group-tiles"><span class="decomp-tile">${renderTileSvg(id, false, { decorative: true })}</span><span class="decomp-tile">${renderTileSvg(id, false, { decorative: true })}</span></div><span class="decomp-tag">対子</span></div>`
+        (id) => `<div class="decomp-group"><div class="decomp-group-tiles"><span class="decomp-tile">${renderTileSvg(id, false, { decorative: true })}</span><span class="decomp-tile">${renderTileSvg(id, false, { decorative: true })}</span></div><span class="decomp-tag"><ruby>対子<rt>トイツ</rt></ruby></span></div>`
       )
       .join('')}</div>`;
   } else if (d?.form === 'kokushi') {
@@ -6509,7 +7959,7 @@ function renderScorePanel(res) {
   panel.innerHTML = `
     <div class="panel-heading">
       <span>翻・符・点数計算結果</span>
-      <span style="font-size:0.74rem;color:var(--muted-foreground);">${res.isMenzen ? '門前' : '副露あり'}</span>
+      <span style="font-size:0.74rem;color:var(--muted-foreground);">${res.isMenzen ? '門前（メンゼン）' : '副露あり（フーロ）'}</span>
     </div>
     <div class="score-hero ${heroMod}">
       ${metaBadges}
@@ -6531,9 +7981,10 @@ function renderScorePanel(res) {
             ${fuFooter}
           </tbody>
         </table>
+        <button type="button" class="fu-glossary-link" data-open-glossary="scoring">符・点数の用語を見る →</button>
       </div>
     </details>
-    ${showDecomp ? `<details class="detail-box"><summary>採用された面子分解</summary><div class="detail-body">${decompHtml}</div></details>` : ''}
+    ${showDecomp ? `<details class="detail-box"><summary>採用された<ruby>面子<rt>メンツ</rt></ruby>分解</summary><div class="detail-body">${decompHtml}</div></details>` : ''}
   `;
 }
 
@@ -6898,6 +8349,11 @@ function renderYakuMode(scoreResult) {
   );
   if (menzenRadio) menzenRadio.checked = true;
 
+  if (els['btn-toggle-yaku-desc']) {
+    els['btn-toggle-yaku-desc'].setAttribute('aria-pressed', String(ym.showYakuDesc));
+    els['btn-toggle-yaku-desc'].textContent = ym.showYakuDesc ? '役の説明を隠す' : '役の説明を表示';
+  }
+
   // Presets
   els['yaku-preset-bar'].innerHTML =
     `<span class="preset-label">よく使う組み合わせ:</span>` +
@@ -6918,6 +8374,11 @@ function renderYakuMode(scoreResult) {
       roundWind: state.roundWind,
       seatWind: state.seatWind,
     });
+    const meta = getYakuMeta(yaku.id, {
+      isTsumo: state.isTsumo,
+      roundWind: state.roundWind,
+      seatWind: state.seatWind,
+    });
     const hanText = yaku.yakuman
       ? effHan >= 2
         ? `${effHan}倍役満`
@@ -6928,13 +8389,23 @@ function renderYakuMode(scoreResult) {
       ? '門前限定'
       : `${effHan}翻`;
 
-    return `<button type="button" class="yaku-chip ${yaku.yakuman ? 'is-yakuman' : ''}" data-yaku-id="${escapeHtml(yaku.id)}" aria-pressed="${isSelected}" ${disabled ? 'disabled' : ''}><span>${escapeHtml(displayName)}</span><span class="yaku-chip-han">${escapeHtml(hanText)}</span></button>`;
+    const titleText = meta.yomi
+      ? `${displayName}（${meta.yomi}）：${meta.desc}`
+      : displayName;
+    const rubyHtml = renderYakuRubyHtml(yaku, displayName, meta);
+    const descLine =
+      ym.showYakuDesc && meta.desc
+        ? `<span class="yaku-chip-desc">${escapeHtml(meta.desc)}</span>`
+        : '';
+
+    return `<button type="button" class="yaku-chip ${yaku.yakuman ? 'is-yakuman' : ''} ${ym.showYakuDesc ? 'has-desc' : ''}" data-yaku-id="${escapeHtml(yaku.id)}" aria-pressed="${isSelected}" title="${escapeHtml(titleText)}" ${disabled ? 'disabled' : ''}><span class="yaku-chip-head"><span class="yaku-chip-label">${rubyHtml}</span><span class="yaku-chip-han">${escapeHtml(hanText)}</span></span>${descLine}</button>`;
   };
 
+  const gridCls = `yaku-group-grid${ym.showYakuDesc ? ' is-desc-mode' : ''}`;
   const regularGroups = [
-    { key: '1han', title: '1翻' },
-    { key: '2han', title: '2翻' },
-    { key: '3han6han', title: '3翻・6翻' },
+    { key: '1han', title: '1翻（ハン）' },
+    { key: '2han', title: '2翻（ハン）' },
+    { key: '3han6han', title: '3翻・6翻（ハン）' },
   ];
   const regularHtml = regularGroups
     .map((g) => {
@@ -6942,7 +8413,7 @@ function renderYakuMode(scoreResult) {
       return `
         <div class="yaku-group-box">
           <h3 class="yaku-group-title">${g.title}</h3>
-          <div class="yaku-group-grid">${items.map(renderChip).join('')}</div>
+          <div class="${gridCls}">${items.map(renderChip).join('')}</div>
         </div>
       `;
     })
@@ -6954,7 +8425,7 @@ function renderYakuMode(scoreResult) {
     <details class="detail-box" id="yaku-yakuman-details" ${ym.yakumanOpen ? 'open' : ''}>
       <summary>役満（選択時は通常役・ドラを無視）${selectedYakumanCount > 0 ? ` — ${selectedYakumanCount}件選択中` : ''}</summary>
       <div class="detail-body">
-        <div class="yaku-group-grid">${yakumanItems.map(renderChip).join('')}</div>
+        <div class="${gridCls}">${yakumanItems.map(renderChip).join('')}</div>
       </div>
     </details>
   `;
@@ -7000,6 +8471,7 @@ function renderYakuMode(scoreResult) {
     return `
       <div class="stepper-box">
         <span class="stepper-label">${escapeHtml(def.label)}</span>
+        <span class="stepper-sub">${escapeHtml(def.sub)}</span>
         <div class="stepper-ctrl">
           <button type="button" class="stepper-btn" data-fu-part="${def.key}" data-fu-delta="-1" aria-label="${escapeHtml(def.label)}を減らす" ${val <= 0 ? 'disabled' : ''}>-</button>
           <span class="stepper-val">${val}</span>
@@ -7013,6 +8485,124 @@ function renderYakuMode(scoreResult) {
     (fu) =>
       `<button type="button" class="fu-pill-btn" data-manual-fu="${fu}" aria-pressed="${ym.manualFu === fu}">${fu}符</button>`
   ).join('');
+}
+
+const GLOSSARY_CAT_LABEL_MAP = new Map(GLOSSARY_CATEGORIES.map((c) => [c.id, c.label]));
+
+function renderGlossary() {
+  if (!els['glossary-cats'] || !els['glossary-list']) return;
+  els['glossary-cats'].innerHTML = GLOSSARY_CATEGORIES.map(
+    (c) =>
+      `<button type="button" class="glossary-cat-btn" data-glossary-cat="${escapeHtml(c.id)}" aria-pressed="${state.glossaryCategory === c.id}">${escapeHtml(c.label)}</button>`
+  ).join('');
+
+  const q = normalizeSearchText(state.glossaryQuery);
+  const allEntries = getAllGlossaryEntries();
+  const filtered = allEntries.filter((entry) => {
+    if (state.glossaryCategory !== 'all' && entry.category !== state.glossaryCategory) return false;
+    if (!q) return true;
+    const hay = normalizeSearchText(
+      `${entry.term} ${entry.reading} ${entry.summary} ${entry.example} ${entry.keywords || ''}`
+    );
+    return hay.includes(q);
+  });
+
+  if (filtered.length === 0) {
+    els['glossary-list'].innerHTML = `<div class="glossary-empty">一致する用語が見つかりませんでした（例：「やおちゅう」「リャンメン」「シャンポン」「暗槓」などで検索してみてください）。</div>`;
+    return;
+  }
+
+  els['glossary-list'].innerHTML = filtered
+    .map((entry) => {
+      const catLabel = (GLOSSARY_CAT_LABEL_MAP.get(entry.category) || '').replace(/（.*）/, '');
+      return `
+        <div class="glossary-entry">
+          <dt class="glossary-entry-head">
+            <span class="glossary-term">${escapeHtml(entry.term)}</span>
+            ${entry.reading ? `<span class="glossary-reading">${escapeHtml(entry.reading)}</span>` : ''}
+            <span class="glossary-cat-badge">${escapeHtml(catLabel)}</span>
+          </dt>
+          <dd class="glossary-desc">${escapeHtml(entry.summary)}</dd>
+          ${entry.example ? `<dd class="glossary-example">${escapeHtml(entry.example)}</dd>` : ''}
+        </div>
+      `;
+    })
+    .join('');
+}
+
+function openGlossary(category = 'all') {
+  state.glossaryCategory = category || 'all';
+  state.glossaryQuery = '';
+  if (els['glossary-search']) els['glossary-search'].value = '';
+  renderGlossary();
+  if (els['glossary-dialog'] && !els['glossary-dialog'].open) {
+    els['glossary-dialog'].showModal();
+  }
+  els['glossary-list']?.scrollTo({ top: 0 });
+}
+
+function initHelpPopovers() {
+  // Sync aria-expanded from native popover toggle events (does not bubble; use capture phase)
+  document.addEventListener(
+    'toggle',
+    (e) => {
+      const pop = e.target;
+      if (!(pop instanceof HTMLElement) || !pop.id || !pop.hasAttribute('popover')) return;
+      const expanded = e.newState === 'open';
+      document
+        .querySelectorAll(`[popovertarget="${CSS.escape(pop.id)}"]`)
+        .forEach((btn) => btn.setAttribute('aria-expanded', String(expanded)));
+    },
+    true
+  );
+
+  // Delegated "用語ガイドで詳しく見る →" links inside popovers & result panel
+  document.addEventListener('click', (e) => {
+    const openBtn = e.target.closest('button[data-open-glossary]');
+    if (!openBtn) return;
+    const pop = openBtn.closest('[popover]');
+    if (pop && typeof pop.hidePopover === 'function' && pop.matches(':popover-open')) {
+      try {
+        pop.hidePopover();
+      } catch {
+        // ignore
+      }
+    }
+    openGlossary(openBtn.dataset.openGlossary || 'all');
+  });
+
+  // Minimal fallback only when native Popover API is unavailable
+  if (!Object.hasOwn(HTMLElement.prototype, 'popover')) {
+    document.querySelectorAll('.help-popover').forEach((pop) => {
+      pop.hidden = true;
+    });
+    document.addEventListener('click', (e) => {
+      const trigger = e.target.closest('button[popovertarget]');
+      if (trigger) {
+        const target = document.getElementById(trigger.getAttribute('popovertarget'));
+        if (!target) return;
+        const willOpen = target.hidden;
+        document.querySelectorAll('.help-popover').forEach((p) => {
+          p.hidden = true;
+        });
+        target.hidden = !willOpen;
+        trigger.setAttribute('aria-expanded', String(willOpen));
+        return;
+      }
+      if (!e.target.closest('.help-popover')) {
+        document.querySelectorAll('.help-popover').forEach((p) => {
+          p.hidden = true;
+        });
+      }
+    });
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        document.querySelectorAll('.help-popover').forEach((p) => {
+          p.hidden = true;
+        });
+      }
+    });
+  }
 }
 
 function renderTabs() {
@@ -7213,6 +8803,11 @@ function bindEvents() {
       }
       renderAll();
     });
+  });
+
+  els['btn-toggle-yaku-desc'].addEventListener('click', () => {
+    state.yakuMode.showYakuDesc = !state.yakuMode.showYakuDesc;
+    renderAll();
   });
 
   els['btn-clear-yaku'].addEventListener('click', clearYakuMode);
@@ -7585,6 +9180,25 @@ function bindEvents() {
     renderAll();
   });
 
+  // Glossary Dialog
+  const glossaryDlg = els['glossary-dialog'];
+  els['btn-open-glossary']?.addEventListener('click', () => openGlossary('all'));
+  els['btn-close-glossary']?.addEventListener('click', () => glossaryDlg?.close());
+  glossaryDlg?.addEventListener('click', (e) => {
+    if (e.target === glossaryDlg) glossaryDlg.close();
+  });
+  els['glossary-search']?.addEventListener('input', (e) => {
+    state.glossaryQuery = e.target.value;
+    renderGlossary();
+  });
+  els['glossary-cats']?.addEventListener('click', (e) => {
+    const btn = e.target.closest('button[data-glossary-cat]');
+    if (!btn) return;
+    state.glossaryCategory = btn.dataset.glossaryCat;
+    renderGlossary();
+    els['glossary-list']?.scrollTo({ top: 0 });
+  });
+
   // Theme change redraw for canvas
   window.addEventListener('themechange', redrawScannerCanvas);
 }
@@ -7599,6 +9213,7 @@ function renderSamplePhotoButtons() {
 
 function init() {
   cacheElements();
+  initHelpPopovers();
   if (els['brand-emblem']) {
     els['brand-emblem'].innerHTML = renderTileSvg(33, false, { decorative: true }); // 中
   }

@@ -25,6 +25,15 @@ import {
   generateSamplePhotoCanvas,
   slotsToMpsz,
 } from './photo-scanner.js';
+import {
+  GLOSSARY_CATEGORIES,
+  formatFuLabelWithReadings,
+  getAllGlossaryEntries,
+  getYakuMeta,
+  getYakuMetaByName,
+  normalizeSearchText,
+  renderYakuRubyHtml,
+} from './mahjong-glossary.js';
 
 const YAKU_QUICK_PRESETS = [
   {
@@ -87,14 +96,14 @@ const YAKU_QUICK_PRESETS = [
 const MANUAL_FU_OPTIONS = [20, 25, 30, 40, 50, 60, 70, 80, 90, 100, 110];
 
 const FU_MELD_STEPPERS = [
-  { key: 'minkouSimple', label: '中張 明刻 (+2)' },
-  { key: 'minkouYaochuu', label: '么九 明刻 (+4)' },
-  { key: 'ankouSimple', label: '中張 暗刻 (+4)' },
-  { key: 'ankouYaochuu', label: '么九 暗刻 (+8)' },
-  { key: 'minkanSimple', label: '中張 明槓 (+8)' },
-  { key: 'minkanYaochuu', label: '么九 明槓 (+16)' },
-  { key: 'ankanSimple', label: '中張 暗槓 (+16)' },
-  { key: 'ankanYaochuu', label: '么九 暗槓 (+32)' },
+  { key: 'minkouSimple', label: '中張 明刻 (+2)', sub: 'チュンチャン・ミンコウ（2〜8のポン等）' },
+  { key: 'minkouYaochuu', label: '么九 明刻 (+4)', sub: 'ヤオチュウ・ミンコウ（1・9・字のポン等）' },
+  { key: 'ankouSimple', label: '中張 暗刻 (+4)', sub: 'チュンチャン・アンコウ（2〜8の自力3枚）' },
+  { key: 'ankouYaochuu', label: '么九 暗刻 (+8)', sub: 'ヤオチュウ・アンコウ（1・9・字の自力3枚）' },
+  { key: 'minkanSimple', label: '中張 明槓 (+8)', sub: 'チュンチャン・ミンカン（2〜8の鳴き4枚）' },
+  { key: 'minkanYaochuu', label: '么九 明槓 (+16)', sub: 'ヤオチュウ・ミンカン（1・9・字の鳴き4枚）' },
+  { key: 'ankanSimple', label: '中張 暗槓 (+16)', sub: 'チュンチャン・アンカン（2〜8の門前4枚）' },
+  { key: 'ankanYaochuu', label: '么九 暗槓 (+32)', sub: 'ヤオチュウ・アンカン（1・9・字の門前4枚）' },
 ];
 
 const PRESET_HANDS = [
@@ -171,13 +180,13 @@ const PRESET_HANDS = [
 ];
 
 const WAIT_LABELS = {
-  ryanmen: '両面待ち',
-  kanchan: '嵌張待ち',
-  penchan: '辺張待ち',
-  tanki: '単騎待ち',
-  shanpon: '双碰待ち',
-  kokushi: '国士待ち',
-  kokushi13: '十三面待ち',
+  ryanmen: '両面待ち（リャンメン：例 2・3→1・4）',
+  kanchan: '嵌張待ち（カンチャン：例 4・6→5）',
+  penchan: '辺張待ち（ペンチャン：例 1・2→3）',
+  tanki: '単騎待ち（タンキ：雀頭の1枚待ち）',
+  shanpon: '双碰待ち（シャンポン：対子2組待ち）',
+  kokushi: '国士待ち（コクシ）',
+  kokushi13: '十三面待ち（ジュウサンメン）',
 };
 
 const MELD_LABELS = {
@@ -264,7 +273,10 @@ const state = {
     fuParts: { ...DEFAULT_FU_PARTS },
     redDora: 0,
     yakumanOpen: false,
+    showYakuDesc: false,
   },
+  glossaryCategory: 'all',
+  glossaryQuery: '',
 };
 
 const els = {};
@@ -274,6 +286,7 @@ function cacheElements() {
     'brand-emblem',
     'preset-bar',
     'hand-tray-section',
+    'btn-open-glossary',
     'btn-open-settings',
     'btn-reset-all',
     'tray-count-badge',
@@ -289,6 +302,7 @@ function cacheElements() {
     'panel-manual',
     'panel-photo',
     'panel-yaku',
+    'btn-toggle-yaku-desc',
     'btn-clear-yaku',
     'yaku-preset-bar',
     'yaku-groups',
@@ -301,6 +315,11 @@ function cacheElements() {
     'label-yaku-double-wind',
     'dora-mode-toggle',
     'dora-yaku-note',
+    'glossary-dialog',
+    'btn-close-glossary',
+    'glossary-search',
+    'glossary-cats',
+    'glossary-list',
     'target-pills',
     'meld-builder-banner',
     'picker-suits',
@@ -767,10 +786,10 @@ function renderManualPicker() {
   const usedRef = isIndMode ? allUsed : handUsed;
 
   const groups = [
-    { label: '萬子', suit: 'm', items: [0, 1, 2, 3, 4, 'r4', 5, 6, 7, 8] },
-    { label: '筒子', suit: 'p', items: [9, 10, 11, 12, 13, 'r13', 14, 15, 16, 17] },
-    { label: '索子', suit: 's', items: [18, 19, 20, 21, 22, 'r22', 23, 24, 25, 26] },
-    { label: '字牌', suit: 'z', items: [27, 28, 29, 30, 31, 32, 33] },
+    { label: '<ruby>萬子<rt>マンズ</rt></ruby>', suit: 'm', items: [0, 1, 2, 3, 4, 'r4', 5, 6, 7, 8] },
+    { label: '<ruby>筒子<rt>ピンズ</rt></ruby>', suit: 'p', items: [9, 10, 11, 12, 13, 'r13', 14, 15, 16, 17] },
+    { label: '<ruby>索子<rt>ソーズ</rt></ruby>', suit: 's', items: [18, 19, 20, 21, 22, 'r22', 23, 24, 25, 26] },
+    { label: '<ruby>字牌<rt>ジハイ</rt></ruby>', suit: 'z', items: [27, 28, 29, 30, 31, 32, 33] },
   ];
 
   els['picker-suits'].innerHTML = groups
@@ -910,15 +929,29 @@ function renderConditionsPanel(scoreResult) {
   // Flags
   const kanExists = isYakuTab ? true : state.melds.some((m) => m.type === 'minkan' || m.type === 'ankan');
   const flagDefs = [
-    { key: 'riichi', label: '立直', disabled: !isMenzen },
-    { key: 'doubleRiichi', label: 'ダブル立直', disabled: !isMenzen },
-    { key: 'ippatsu', label: '一発', disabled: !activeRiichi },
-    { key: 'rinshan', label: '嶺上開花', disabled: !state.isTsumo || !kanExists },
-    { key: 'chankan', label: '槍槓', disabled: state.isTsumo },
-    { key: 'haitei', label: state.isTsumo ? '海底摸月' : '河底撈魚', disabled: false },
+    { key: 'riichi', label: '<ruby>立直<rt>リーチ</rt></ruby>', title: '立直（リーチ）：門前聴牌で1,000点棒を供託して宣言。裏ドラが有効になります', disabled: !isMenzen },
+    { key: 'doubleRiichi', label: 'ダブル<ruby>立直<rt>リーチ</rt></ruby>', title: 'ダブル立直（ダブリー）：1巡目・鳴きなしで宣言する立直（2翻）', disabled: !isMenzen },
+    { key: 'ippatsu', label: '<ruby>一発<rt>イッパツ</rt></ruby>', title: '一発（イッパツ）：立直宣言後1巡以内の鳴きなし和了（1翻）', disabled: !activeRiichi },
+    { key: 'rinshan', label: '<ruby>嶺上開花<rt>リンシャン</rt></ruby>', title: '嶺上開花（リンシャンカイホウ）：カンの補充牌でのツモ和了（1翻）', disabled: !state.isTsumo || !kanExists },
+    { key: 'chankan', label: '<ruby>槍槓<rt>チャンカン</rt></ruby>', title: '槍槓（チャンカン）：他家の加槓牌でのロン和了（1翻）', disabled: state.isTsumo },
+    {
+      key: 'haitei',
+      label: state.isTsumo
+        ? '<ruby>海底摸月<rt>ハイテイ</rt></ruby>'
+        : '<ruby>河底撈魚<rt>ホウテイ</rt></ruby>',
+      title: state.isTsumo
+        ? '海底摸月（ハイテイモユエ）：山の最後の1枚でツモ和了（1翻）'
+        : '河底撈魚（ホウテイラオユイ）：最後の捨て牌でロン和了（1翻）',
+      disabled: false,
+    },
     {
       key: state.isDealer ? 'tenhou' : 'chiihou',
-      label: state.isDealer ? '天和' : '地和',
+      label: state.isDealer
+        ? '<ruby>天和<rt>テンホウ</rt></ruby>'
+        : '<ruby>地和<rt>チーホウ</rt></ruby>',
+      title: state.isDealer
+        ? '天和（テンホウ）：親の配牌14枚での和了（役満）'
+        : '地和（チーホウ）：子の1巡目ツモ和了（役満）',
       disabled: isYakuTab
         ? !state.isTsumo || !isMenzen
         : !state.isTsumo || !isMenzen || state.melds.length > 0,
@@ -929,9 +962,9 @@ function renderConditionsPanel(scoreResult) {
     .map((f) => {
       const checked = isYakuTab ? state.yakuMode.selected.has(f.key) : Boolean(state.flags[f.key]);
       return `
-        <label class="flag-check ${f.disabled ? 'is-disabled' : ''}">
+        <label class="flag-check ${f.disabled ? 'is-disabled' : ''}" title="${escapeHtml(f.title)}">
           <input type="checkbox" data-flag="${f.key}" ${checked ? 'checked' : ''} ${f.disabled ? 'disabled' : ''}>
-          <span>${escapeHtml(f.label)}</span>
+          <span>${f.label}</span>
         </label>
       `;
     })
@@ -962,9 +995,9 @@ function renderScorePanel(res) {
       res.status === 'invalid'
         ? '入力エラー'
         : res.status === 'not_winning'
-        ? '和了形ではありません'
+        ? '和了（アガリ）形ではありません'
         : res.effectiveCount === 13 && res.waits?.length > 0
-        ? `聴牌（${res.waits.length}面待ち）`
+        ? `聴牌（テンパイ：${res.waits.length}面待ち）`
         : '牌を入力中';
     panel.innerHTML = `
       <div class="panel-heading"><span>翻・符・点数計算結果</span></div>
@@ -1014,7 +1047,7 @@ function renderScorePanel(res) {
   const hanFuLine = res.isYakuman
     ? `${escapeHtml(res.tier)}（${res.yakumanCount}倍）`
     : res.decomposition?.form === 'kokushi'
-    ? '国士無双'
+    ? '国士無双（コクシムソウ）'
     : `${res.totalHan}翻 / ${res.fu}符${res.doraHan > 0 ? `（うちドラ${res.doraHan}翻）` : ''}`;
 
   const warningsHtml =
@@ -1025,23 +1058,32 @@ function renderScorePanel(res) {
   const yakuListHtml =
     res.yakuList && res.yakuList.length > 0
       ? `<ul class="yaku-list">${res.yakuList
-          .map(
-            (y) => `
+          .map((y) => {
+            const meta = getYakuMetaByName(y.name);
+            const yomiHtml = meta.yomi ? `<span class="yaku-item-yomi">${escapeHtml(meta.yomi)}</span>` : '';
+            const descHtml = meta.desc ? `<span class="yaku-item-desc">${escapeHtml(meta.desc)}</span>` : '';
+            return `
               <li class="yaku-item ${y.isDora ? 'is-dora' : ''}">
-                <span>${escapeHtml(y.name)}</span>
+                <div class="yaku-item-text">
+                  <div class="yaku-item-head">
+                    <span class="yaku-item-name">${escapeHtml(y.name)}</span>
+                    ${yomiHtml}
+                  </div>
+                  ${descHtml}
+                </div>
                 <span class="yaku-han">${y.yakuman ? (y.yakuman >= 2 ? `${y.yakuman}倍役満` : '役満') : `${y.han}翻`}</span>
               </li>
-            `
-          )
+            `;
+          })
           .join('')}</ul>`
-      : `<p style="margin:0;font-size:0.82rem;color:var(--muted-foreground);">成立している役はありません。立直・役牌・断幺九などの条件を満たしてください。</p>`;
+      : `<p style="margin:0;font-size:0.82rem;color:var(--muted-foreground);">成立している役はありません。立直（リーチ）・役牌（ヤクハイ）・断幺九（タンヤオ）などの条件を満たしてください。</p>`;
 
   const fuRows = (res.fuBreakdown || [])
-    .map((b) => `<tr><td>${escapeHtml(b.label)}</td><td>+${b.fu}符</td></tr>`)
+    .map((b) => `<tr><td>${formatFuLabelWithReadings(b.label)}</td><td>+${b.fu}符</td></tr>`)
     .join('');
   const fuFooter =
     res.decomposition?.form === 'chiitoitsu'
-      ? `<tr><th scope="row">合計（七対子固定）</th><td>${res.fu}符</td></tr>`
+      ? `<tr><th scope="row">合計（<ruby>七対子<rt>チートイツ</rt></ruby>固定）</th><td>${res.fu}符</td></tr>`
       : res.rawFu !== res.fu
       ? `<tr><th scope="row">合計 ${res.rawFu}符 → 切り上げ</th><td>${res.fu}符</td></tr>`
       : `<tr><th scope="row">合計</th><td>${res.fu}符</td></tr>`;
@@ -1054,13 +1096,13 @@ function renderScorePanel(res) {
       const label =
         m.kind === 'kan'
           ? m.isOpen
-            ? '明槓'
-            : '暗槓'
+            ? '<ruby>明槓<rt>ミンカン</rt></ruby>'
+            : '<ruby>暗槓<rt>アンカン</rt></ruby>'
           : m.kind === 'koutsu'
           ? m.isOpen
-            ? '明刻'
-            : '暗刻'
-          : '順子';
+            ? '<ruby>明刻<rt>ミンコウ</rt></ruby>'
+            : '<ruby>暗刻<rt>アンコウ</rt></ruby>'
+          : '<ruby>順子<rt>シュンツ</rt></ruby>';
       return `
         <div class="decomp-group">
           <div class="decomp-group-tiles">${m.tiles.map((id) => `<span class="decomp-tile">${renderTileSvg(id, false, { decorative: true })}</span>`).join('')}</div>
@@ -1074,14 +1116,14 @@ function renderScorePanel(res) {
           <span class="decomp-tile">${renderTileSvg(d.pairId, false, { decorative: true })}</span>
           <span class="decomp-tile">${renderTileSvg(d.pairId, false, { decorative: true })}</span>
         </div>
-        <span class="decomp-tag">雀頭</span>
+        <span class="decomp-tag"><ruby>雀頭<rt>ジャントウ</rt></ruby></span>
       </div>
     `);
     decompHtml = `<div class="decomp-groups">${groups.join('')}</div><p style="margin:0.4rem 0 0;font-size:0.76rem;color:var(--muted-foreground);">待ち形：<strong>${escapeHtml(WAIT_LABELS[d.waitType] || d.waitType)}</strong>（高点法により自動選択）</p>`;
   } else if (d?.form === 'chiitoitsu') {
     decompHtml = `<div class="decomp-groups">${d.chiitoitsuPairs
       .map(
-        (id) => `<div class="decomp-group"><div class="decomp-group-tiles"><span class="decomp-tile">${renderTileSvg(id, false, { decorative: true })}</span><span class="decomp-tile">${renderTileSvg(id, false, { decorative: true })}</span></div><span class="decomp-tag">対子</span></div>`
+        (id) => `<div class="decomp-group"><div class="decomp-group-tiles"><span class="decomp-tile">${renderTileSvg(id, false, { decorative: true })}</span><span class="decomp-tile">${renderTileSvg(id, false, { decorative: true })}</span></div><span class="decomp-tag"><ruby>対子<rt>トイツ</rt></ruby></span></div>`
       )
       .join('')}</div>`;
   } else if (d?.form === 'kokushi') {
@@ -1093,7 +1135,7 @@ function renderScorePanel(res) {
   panel.innerHTML = `
     <div class="panel-heading">
       <span>翻・符・点数計算結果</span>
-      <span style="font-size:0.74rem;color:var(--muted-foreground);">${res.isMenzen ? '門前' : '副露あり'}</span>
+      <span style="font-size:0.74rem;color:var(--muted-foreground);">${res.isMenzen ? '門前（メンゼン）' : '副露あり（フーロ）'}</span>
     </div>
     <div class="score-hero ${heroMod}">
       ${metaBadges}
@@ -1115,9 +1157,10 @@ function renderScorePanel(res) {
             ${fuFooter}
           </tbody>
         </table>
+        <button type="button" class="fu-glossary-link" data-open-glossary="scoring">符・点数の用語を見る →</button>
       </div>
     </details>
-    ${showDecomp ? `<details class="detail-box"><summary>採用された面子分解</summary><div class="detail-body">${decompHtml}</div></details>` : ''}
+    ${showDecomp ? `<details class="detail-box"><summary>採用された<ruby>面子<rt>メンツ</rt></ruby>分解</summary><div class="detail-body">${decompHtml}</div></details>` : ''}
   `;
 }
 
@@ -1482,6 +1525,11 @@ function renderYakuMode(scoreResult) {
   );
   if (menzenRadio) menzenRadio.checked = true;
 
+  if (els['btn-toggle-yaku-desc']) {
+    els['btn-toggle-yaku-desc'].setAttribute('aria-pressed', String(ym.showYakuDesc));
+    els['btn-toggle-yaku-desc'].textContent = ym.showYakuDesc ? '役の説明を隠す' : '役の説明を表示';
+  }
+
   // Presets
   els['yaku-preset-bar'].innerHTML =
     `<span class="preset-label">よく使う組み合わせ:</span>` +
@@ -1502,6 +1550,11 @@ function renderYakuMode(scoreResult) {
       roundWind: state.roundWind,
       seatWind: state.seatWind,
     });
+    const meta = getYakuMeta(yaku.id, {
+      isTsumo: state.isTsumo,
+      roundWind: state.roundWind,
+      seatWind: state.seatWind,
+    });
     const hanText = yaku.yakuman
       ? effHan >= 2
         ? `${effHan}倍役満`
@@ -1512,13 +1565,23 @@ function renderYakuMode(scoreResult) {
       ? '門前限定'
       : `${effHan}翻`;
 
-    return `<button type="button" class="yaku-chip ${yaku.yakuman ? 'is-yakuman' : ''}" data-yaku-id="${escapeHtml(yaku.id)}" aria-pressed="${isSelected}" ${disabled ? 'disabled' : ''}><span>${escapeHtml(displayName)}</span><span class="yaku-chip-han">${escapeHtml(hanText)}</span></button>`;
+    const titleText = meta.yomi
+      ? `${displayName}（${meta.yomi}）：${meta.desc}`
+      : displayName;
+    const rubyHtml = renderYakuRubyHtml(yaku, displayName, meta);
+    const descLine =
+      ym.showYakuDesc && meta.desc
+        ? `<span class="yaku-chip-desc">${escapeHtml(meta.desc)}</span>`
+        : '';
+
+    return `<button type="button" class="yaku-chip ${yaku.yakuman ? 'is-yakuman' : ''} ${ym.showYakuDesc ? 'has-desc' : ''}" data-yaku-id="${escapeHtml(yaku.id)}" aria-pressed="${isSelected}" title="${escapeHtml(titleText)}" ${disabled ? 'disabled' : ''}><span class="yaku-chip-head"><span class="yaku-chip-label">${rubyHtml}</span><span class="yaku-chip-han">${escapeHtml(hanText)}</span></span>${descLine}</button>`;
   };
 
+  const gridCls = `yaku-group-grid${ym.showYakuDesc ? ' is-desc-mode' : ''}`;
   const regularGroups = [
-    { key: '1han', title: '1翻' },
-    { key: '2han', title: '2翻' },
-    { key: '3han6han', title: '3翻・6翻' },
+    { key: '1han', title: '1翻（ハン）' },
+    { key: '2han', title: '2翻（ハン）' },
+    { key: '3han6han', title: '3翻・6翻（ハン）' },
   ];
   const regularHtml = regularGroups
     .map((g) => {
@@ -1526,7 +1589,7 @@ function renderYakuMode(scoreResult) {
       return `
         <div class="yaku-group-box">
           <h3 class="yaku-group-title">${g.title}</h3>
-          <div class="yaku-group-grid">${items.map(renderChip).join('')}</div>
+          <div class="${gridCls}">${items.map(renderChip).join('')}</div>
         </div>
       `;
     })
@@ -1538,7 +1601,7 @@ function renderYakuMode(scoreResult) {
     <details class="detail-box" id="yaku-yakuman-details" ${ym.yakumanOpen ? 'open' : ''}>
       <summary>役満（選択時は通常役・ドラを無視）${selectedYakumanCount > 0 ? ` — ${selectedYakumanCount}件選択中` : ''}</summary>
       <div class="detail-body">
-        <div class="yaku-group-grid">${yakumanItems.map(renderChip).join('')}</div>
+        <div class="${gridCls}">${yakumanItems.map(renderChip).join('')}</div>
       </div>
     </details>
   `;
@@ -1584,6 +1647,7 @@ function renderYakuMode(scoreResult) {
     return `
       <div class="stepper-box">
         <span class="stepper-label">${escapeHtml(def.label)}</span>
+        <span class="stepper-sub">${escapeHtml(def.sub)}</span>
         <div class="stepper-ctrl">
           <button type="button" class="stepper-btn" data-fu-part="${def.key}" data-fu-delta="-1" aria-label="${escapeHtml(def.label)}を減らす" ${val <= 0 ? 'disabled' : ''}>-</button>
           <span class="stepper-val">${val}</span>
@@ -1597,6 +1661,124 @@ function renderYakuMode(scoreResult) {
     (fu) =>
       `<button type="button" class="fu-pill-btn" data-manual-fu="${fu}" aria-pressed="${ym.manualFu === fu}">${fu}符</button>`
   ).join('');
+}
+
+const GLOSSARY_CAT_LABEL_MAP = new Map(GLOSSARY_CATEGORIES.map((c) => [c.id, c.label]));
+
+function renderGlossary() {
+  if (!els['glossary-cats'] || !els['glossary-list']) return;
+  els['glossary-cats'].innerHTML = GLOSSARY_CATEGORIES.map(
+    (c) =>
+      `<button type="button" class="glossary-cat-btn" data-glossary-cat="${escapeHtml(c.id)}" aria-pressed="${state.glossaryCategory === c.id}">${escapeHtml(c.label)}</button>`
+  ).join('');
+
+  const q = normalizeSearchText(state.glossaryQuery);
+  const allEntries = getAllGlossaryEntries();
+  const filtered = allEntries.filter((entry) => {
+    if (state.glossaryCategory !== 'all' && entry.category !== state.glossaryCategory) return false;
+    if (!q) return true;
+    const hay = normalizeSearchText(
+      `${entry.term} ${entry.reading} ${entry.summary} ${entry.example} ${entry.keywords || ''}`
+    );
+    return hay.includes(q);
+  });
+
+  if (filtered.length === 0) {
+    els['glossary-list'].innerHTML = `<div class="glossary-empty">一致する用語が見つかりませんでした（例：「やおちゅう」「リャンメン」「シャンポン」「暗槓」などで検索してみてください）。</div>`;
+    return;
+  }
+
+  els['glossary-list'].innerHTML = filtered
+    .map((entry) => {
+      const catLabel = (GLOSSARY_CAT_LABEL_MAP.get(entry.category) || '').replace(/（.*）/, '');
+      return `
+        <div class="glossary-entry">
+          <dt class="glossary-entry-head">
+            <span class="glossary-term">${escapeHtml(entry.term)}</span>
+            ${entry.reading ? `<span class="glossary-reading">${escapeHtml(entry.reading)}</span>` : ''}
+            <span class="glossary-cat-badge">${escapeHtml(catLabel)}</span>
+          </dt>
+          <dd class="glossary-desc">${escapeHtml(entry.summary)}</dd>
+          ${entry.example ? `<dd class="glossary-example">${escapeHtml(entry.example)}</dd>` : ''}
+        </div>
+      `;
+    })
+    .join('');
+}
+
+function openGlossary(category = 'all') {
+  state.glossaryCategory = category || 'all';
+  state.glossaryQuery = '';
+  if (els['glossary-search']) els['glossary-search'].value = '';
+  renderGlossary();
+  if (els['glossary-dialog'] && !els['glossary-dialog'].open) {
+    els['glossary-dialog'].showModal();
+  }
+  els['glossary-list']?.scrollTo({ top: 0 });
+}
+
+function initHelpPopovers() {
+  // Sync aria-expanded from native popover toggle events (does not bubble; use capture phase)
+  document.addEventListener(
+    'toggle',
+    (e) => {
+      const pop = e.target;
+      if (!(pop instanceof HTMLElement) || !pop.id || !pop.hasAttribute('popover')) return;
+      const expanded = e.newState === 'open';
+      document
+        .querySelectorAll(`[popovertarget="${CSS.escape(pop.id)}"]`)
+        .forEach((btn) => btn.setAttribute('aria-expanded', String(expanded)));
+    },
+    true
+  );
+
+  // Delegated "用語ガイドで詳しく見る →" links inside popovers & result panel
+  document.addEventListener('click', (e) => {
+    const openBtn = e.target.closest('button[data-open-glossary]');
+    if (!openBtn) return;
+    const pop = openBtn.closest('[popover]');
+    if (pop && typeof pop.hidePopover === 'function' && pop.matches(':popover-open')) {
+      try {
+        pop.hidePopover();
+      } catch {
+        // ignore
+      }
+    }
+    openGlossary(openBtn.dataset.openGlossary || 'all');
+  });
+
+  // Minimal fallback only when native Popover API is unavailable
+  if (!Object.hasOwn(HTMLElement.prototype, 'popover')) {
+    document.querySelectorAll('.help-popover').forEach((pop) => {
+      pop.hidden = true;
+    });
+    document.addEventListener('click', (e) => {
+      const trigger = e.target.closest('button[popovertarget]');
+      if (trigger) {
+        const target = document.getElementById(trigger.getAttribute('popovertarget'));
+        if (!target) return;
+        const willOpen = target.hidden;
+        document.querySelectorAll('.help-popover').forEach((p) => {
+          p.hidden = true;
+        });
+        target.hidden = !willOpen;
+        trigger.setAttribute('aria-expanded', String(willOpen));
+        return;
+      }
+      if (!e.target.closest('.help-popover')) {
+        document.querySelectorAll('.help-popover').forEach((p) => {
+          p.hidden = true;
+        });
+      }
+    });
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        document.querySelectorAll('.help-popover').forEach((p) => {
+          p.hidden = true;
+        });
+      }
+    });
+  }
 }
 
 function renderTabs() {
@@ -1797,6 +1979,11 @@ function bindEvents() {
       }
       renderAll();
     });
+  });
+
+  els['btn-toggle-yaku-desc'].addEventListener('click', () => {
+    state.yakuMode.showYakuDesc = !state.yakuMode.showYakuDesc;
+    renderAll();
   });
 
   els['btn-clear-yaku'].addEventListener('click', clearYakuMode);
@@ -2169,6 +2356,25 @@ function bindEvents() {
     renderAll();
   });
 
+  // Glossary Dialog
+  const glossaryDlg = els['glossary-dialog'];
+  els['btn-open-glossary']?.addEventListener('click', () => openGlossary('all'));
+  els['btn-close-glossary']?.addEventListener('click', () => glossaryDlg?.close());
+  glossaryDlg?.addEventListener('click', (e) => {
+    if (e.target === glossaryDlg) glossaryDlg.close();
+  });
+  els['glossary-search']?.addEventListener('input', (e) => {
+    state.glossaryQuery = e.target.value;
+    renderGlossary();
+  });
+  els['glossary-cats']?.addEventListener('click', (e) => {
+    const btn = e.target.closest('button[data-glossary-cat]');
+    if (!btn) return;
+    state.glossaryCategory = btn.dataset.glossaryCat;
+    renderGlossary();
+    els['glossary-list']?.scrollTo({ top: 0 });
+  });
+
   // Theme change redraw for canvas
   window.addEventListener('themechange', redrawScannerCanvas);
 }
@@ -2183,6 +2389,7 @@ function renderSamplePhotoButtons() {
 
 function init() {
   cacheElements();
+  initHelpPopovers();
   if (els['brand-emblem']) {
     els['brand-emblem'].innerHTML = renderTileSvg(33, false, { decorative: true }); // 中
   }

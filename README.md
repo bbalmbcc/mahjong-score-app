@@ -28,17 +28,21 @@
   - 門前／副露・親／子・ツモ／ロンと役チップを選ぶだけで翻・符・点数を即時算出（排他役・一発の立直連動・役満切替・固定符の自動適用に対応）
   - 符は「内訳から自動計算（待ち形・雀頭・刻子/槓子の数）」または「符を直接指定（20〜110符）」から選択可能
   - ドラ・裏ドラ・赤ドラは枚数指定で即時加算（裏ドラは立直OFF時に注意表示＋ワンクリックON）
+- **用語ガイド・読み方／解説表示**
+  - 両面（リャンメン）・双碰（シャンポン）・嵌張（カンチャン）・辺張（ペンチャン）・単騎（タンキ）・中張（チュンチャン）・么九（ヤオチュウ）や全44役にふりがな／読み方・解説を表示
+  - 各入力欄の「?」ヘルプポップオーバー、`役の説明を表示` トグル、検索・カテゴリ絞り込み対応の `用語ガイド` モーダルを搭載
 
 ## ファイル構成
 
 - `index.html` — アプリ本体（GitHub Pages 公開エントリーポイント）
 - `src/mahjong-engine.js` — 翻・符・役・点数・聴牌計算エンジン
+- `src/mahjong-glossary.js` — 麻雀用語・全44役の読み方／解説データベース・検索／ルビ補助
 - `src/tile-svg.js` — 37種麻雀牌 SVG / Canvas 2D レンダラー
 - `src/physical-prototypes.js` — 物理麻雀牌（34種）の正規化プロトタイプデータ
 - `src/photo-scanner.js` — オフライン2D画像認識・サンプル写真生成・任意 Gemini Vision 連携
 - `src/app.js` — UI コントローラー
 - `src/styles.css` — レスポンシブ／テーマ対応スタイルシート
-- `tests/mahjong-engine.test.mjs` — Node 組み込みテスト（61件）
+- `tests/mahjong-engine.test.mjs` — Node 組み込みテスト（65件）
 - `scripts/build-standalone.mjs` — 単一HTMLバンドル生成スクリプト
 - `dist/mahjong-score-calculator.html` — ビルド済み単一HTMLファイル
 
@@ -47,6 +51,6 @@
 Node.js 環境で以下を実行できます（外部依存なし）。
 
 ```bash
-npm test   # 単体テスト（61件）
+npm test   # 単体テスト（65件）
 npm run build  # dist/mahjong-score-calculator.html を再生成
 ```
