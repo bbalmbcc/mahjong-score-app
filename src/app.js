@@ -4,6 +4,7 @@ import {
   WIND_NAMES,
   YAKU_BY_ID,
   YAKU_CATALOG,
+  buildChiCandidates,
   calculateScore,
   calculateScoreFromYaku,
   formatTilesMpsz,
@@ -250,6 +251,7 @@ const state = {
   mpszError: '',
   mpszOk: '',
   pickerNotice: '',
+  pendingChiOptions: null,
   // Photo scanner state
   scanSourceCanvas: null,
   scanResult: null,
@@ -452,6 +454,7 @@ function loadPreset(preset) {
   state.riichiSticks = 0;
   state.removeMode = false;
   state.pickerNotice = '';
+  state.pendingChiOptions = null;
   state.mpszError = '';
   state.mpszOk = '';
   if (els['mpsz-input']) {
@@ -483,6 +486,7 @@ function resetAll() {
   state.riichiSticks = 0;
   state.removeMode = false;
   state.pickerNotice = '';
+  state.pendingChiOptions = null;
   state.mpszError = '';
   state.mpszOk = '';
   state.yakuMode.isMenzen = true;
@@ -492,6 +496,26 @@ function resetAll() {
   state.yakuMode.fuParts = { ...DEFAULT_FU_PARTS };
   state.yakuMode.redDora = 0;
   if (els['mpsz-input']) els['mpsz-input'].value = '';
+  renderAll();
+}
+
+function commitMeld(type, tiles) {
+  const effCount = state.closedTiles.length + state.melds.length * 3;
+  if (effCount + 3 > 14 || state.melds.length >= 4) {
+    state.pickerNotice = 'これ以上副露を追加できません（手牌14枚上限）';
+    state.pendingChiOptions = null;
+    renderAll();
+    return;
+  }
+  state.melds.push({ type, tiles: tiles.map((t) => ({ id: t.id, isRed: Boolean(t.isRed) })) });
+  // 手牌超過チェック
+  while (state.closedTiles.length + state.melds.length * 3 > 14 && state.closedTiles.length > 0) {
+    state.closedTiles.pop();
+  }
+  state.winTileIndex = state.closedTiles.length - 1;
+  state.pendingChiOptions = null;
+  state.pickerNotice = '';
+  state.inputTarget = 'closed';
   renderAll();
 }
 
@@ -531,30 +555,32 @@ function addTileToState(id, isRed) {
   if (['chi', 'pon', 'minkan', 'ankan'].includes(state.inputTarget)) {
     if (effCount + 3 > 14 || state.melds.length >= 4) {
       state.pickerNotice = 'これ以上副露を追加できません（手牌14枚上限）';
+      state.pendingChiOptions = null;
       renderAll();
       return;
     }
 
     if (state.inputTarget === 'chi') {
-      if (id >= 27) {
-        state.pickerNotice = '字牌ではチーできません';
+      const res = buildChiCandidates(id, isRed, handCounts, getRedUsedMap());
+      if (res.error) {
+        state.pickerNotice = res.error;
+        state.pendingChiOptions = null;
         renderAll();
         return;
       }
-      const suitBase = Math.floor(id / 9) * 9;
-      let startRank = tileRank(id);
-      if (startRank > 7) startRank = 7;
-      const seqIds = [suitBase + startRank - 1, suitBase + startRank, suitBase + startRank + 1];
-      if (seqIds.some((sid) => handCounts[sid] >= 4)) {
-        state.pickerNotice = 'この順子に必要な牌の残りが足りません';
-        renderAll();
+      if (res.candidates.length === 1) {
+        commitMeld('chi', res.candidates[0].tiles);
         return;
       }
-      const tiles = seqIds.map((sid) => ({
-        id: sid,
-        isRed: isRed && sid === id && tileRank(sid) === 5,
-      }));
-      state.melds.push({ type: 'chi', tiles });
+      state.pendingChiOptions = {
+        sourceId: id,
+        sourceIsRed: isRed,
+        candidates: res.candidates,
+      };
+      state.pickerNotice = '';
+      renderManualPicker();
+      els['meld-builder-banner']?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      return;
     } else if (state.inputTarget === 'pon') {
       if (handCounts[id] + 3 > 4) {
         state.pickerNotice = `${tileToJapanese(id)}が3枚残っていないためポンできません`;
@@ -566,7 +592,8 @@ function addTileToState(id, isRed) {
         { id, isRed: false },
         { id, isRed: false },
       ];
-      state.melds.push({ type: 'pon', tiles });
+      commitMeld('pon', tiles);
+      return;
     } else {
       // minkan / ankan
       if (handCounts[id] > 0) {
@@ -575,23 +602,12 @@ function addTileToState(id, isRed) {
         return;
       }
       const redAuto = id === 4 || id === 13 || id === 22;
-      const tiles = [
-        { id, isRed: redAuto && !getRedUsedMap()[id] },
-        { id, isRed: false },
-        { id, isRed: false },
-        { id, isRed: false },
-      ];
-      state.melds.push({ type: state.inputTarget, tiles });
+      const useRed = redAuto && !getRedUsedMap()[id];
+      const redSlot = state.inputTarget === 'ankan' ? 1 : 0;
+      const tiles = [0, 1, 2, 3].map((i) => ({ id, isRed: useRed && i === redSlot }));
+      commitMeld(state.inputTarget, tiles);
+      return;
     }
-
-    // 手牌超過チェック
-    while (state.closedTiles.length + state.melds.length * 3 > 14 && state.closedTiles.length > 0) {
-      state.closedTiles.pop();
-    }
-    state.winTileIndex = state.closedTiles.length - 1;
-    state.inputTarget = 'closed';
-    renderAll();
-    return;
   }
 
   // 通常の手牌追加
@@ -700,6 +716,7 @@ function renderHandTray(scoreResult) {
       `;
     }
 
+    const redUsedMap = getRedUsedMap();
     const meldsHtml =
       state.melds.length > 0
         ? `<div class="melds-group">${state.melds
@@ -713,11 +730,22 @@ function renderHandTray(scoreResult) {
                       renderTileSvg('back', false, { decorative: true }),
                     ]
                   : m.tiles.map((t) => renderTileSvg(t.id, t.isRed, { decorative: true }));
+              const fiveIdx = m.tiles.findIndex((t) => t.id < 27 && tileRank(t.id) === 5);
+              let redToggleHtml = '';
+              if (fiveIdx >= 0) {
+                const fiveId = m.tiles[fiveIdx].id;
+                const hasRed = m.tiles.some((t) => t.isRed);
+                const canToggleRed = hasRed || !redUsedMap[fiveId];
+                if (canToggleRed) {
+                  redToggleHtml = `<button type="button" class="meld-red-btn ${hasRed ? 'is-active' : ''}" data-meld-red-idx="${mi}" aria-pressed="${hasRed}" aria-label="${escapeHtml(MELD_LABELS[m.type])}の${escapeHtml(tileToJapanese(fiveId))}を${hasRed ? '通常牌' : '赤ドラ'}に切替">赤5</button>`;
+                }
+              }
               return `
                 <div class="meld-block">
                   <div class="meld-block-tiles">${tilesMarkup.map((s) => `<span class="meld-tile-sm">${s}</span>`).join('')}</div>
                   <div class="meld-meta">
                     <span>${escapeHtml(MELD_LABELS[m.type])}</span>
+                    ${redToggleHtml}
                     <button type="button" class="meld-remove-btn" data-meld-idx="${mi}" aria-label="${escapeHtml(MELD_LABELS[m.type])}を削除">×</button>
                   </div>
                 </div>
@@ -762,21 +790,45 @@ function renderManualPicker() {
 
   const banner = els['meld-builder-banner'];
   const messages = {
-    chi: 'チーモード：順子の牌（例: 2m で 2・3・4萬）をタップして1クリック追加',
+    chi: 'チーモード：順子の先頭牌（または赤5）をタップ（5を含む順子は通常5／赤5を選べます）',
     pon: 'ポンモード：同じ牌3枚を1クリックで追加',
     minkan: '明槓モード：同じ牌4枚を1クリックで追加（門前崩れ）',
     ankan: '暗槓モード：同じ牌4枚を1クリックで追加（門前維持）',
     dora: 'ドラ表示牌モード：めくれた表示牌をタップ（実際のドラはその次の牌）',
     ura: '裏ドラ表示牌モード：裏ドラ表示牌をタップ（立直時のみ加算）',
   };
-  if (messages[state.inputTarget]) {
+  const hasChiChoices =
+    state.inputTarget === 'chi' &&
+    Boolean(state.pendingChiOptions?.candidates?.length);
+  banner.classList.toggle('has-chi-choices', hasChiChoices);
+  if (hasChiChoices) {
+    const optsHtml = state.pendingChiOptions.candidates
+      .map(
+        (opt, idx) => `
+          <button type="button" class="chi-option-btn ${opt.hasRed ? 'is-red-opt' : ''}" data-chi-opt-idx="${idx}" aria-label="${escapeHtml(opt.label)}（${escapeHtml(opt.badge)}）をチーに追加">
+            <span class="chi-opt-tiles">${opt.tiles
+              .map(
+                (t) =>
+                  `<span class="chi-opt-tile">${renderTileSvg(t.id, t.isRed, { decorative: true })}</span>`
+              )
+              .join('')}</span>
+            <span class="chi-opt-label">${escapeHtml(opt.label)}</span>
+            <span class="chi-opt-badge">${escapeHtml(opt.badge)}</span>
+          </button>
+        `
+      )
+      .join('');
+    banner.hidden = false;
+    banner.innerHTML = `
+      <div class="meld-banner-head">
+        <span>チーの組み合わせを選択（通常 / 赤ドラ）</span>
+        <button type="button" class="btn btn-sm" id="btn-cancel-target">手牌入力に戻る</button>
+      </div>
+      <div class="chi-options-row">${optsHtml}</div>
+    `;
+  } else if (messages[state.inputTarget]) {
     banner.hidden = false;
     banner.innerHTML = `<span>${escapeHtml(messages[state.inputTarget])}</span><button type="button" class="btn btn-sm" id="btn-cancel-target">手牌入力に戻る</button>`;
-    banner.querySelector('#btn-cancel-target')?.addEventListener('click', () => {
-      state.inputTarget = 'closed';
-      state.pickerNotice = '';
-      renderManualPicker();
-    });
   } else {
     banner.hidden = true;
     banner.innerHTML = '';
@@ -1960,6 +2012,24 @@ function bindEvents() {
   });
 
   els['hand-tray-content'].addEventListener('click', (e) => {
+    const meldRedBtn = e.target.closest('button[data-meld-red-idx]');
+    if (meldRedBtn) {
+      const mi = Number(meldRedBtn.dataset.meldRedIdx);
+      const meld = state.melds[mi];
+      if (!meld) return;
+      const fiveIdx = meld.tiles.findIndex((t) => t.id < 27 && tileRank(t.id) === 5);
+      if (fiveIdx < 0) return;
+      const fiveId = meld.tiles[fiveIdx].id;
+      const hasRed = meld.tiles.some((t) => t.isRed);
+      if (hasRed) {
+        meld.tiles = meld.tiles.map((t) => ({ id: t.id, isRed: false }));
+      } else if (!getRedUsedMap()[fiveId]) {
+        const redSlot = meld.type === 'ankan' ? 1 : fiveIdx;
+        meld.tiles = meld.tiles.map((t, ti) => ({ id: t.id, isRed: ti === redSlot }));
+      }
+      renderAll();
+      return;
+    }
     const meldDel = e.target.closest('button[data-meld-idx]');
     if (meldDel) {
       state.melds.splice(Number(meldDel.dataset.meldIdx), 1);
@@ -2102,7 +2172,23 @@ function bindEvents() {
     if (!btn) return;
     state.inputTarget = btn.dataset.target;
     state.pickerNotice = '';
+    state.pendingChiOptions = null;
     renderManualPicker();
+  });
+
+  // Delegated clicks inside meld-builder-banner (cancel & Chi normal/red-5 choices)
+  els['meld-builder-banner'].addEventListener('click', (e) => {
+    if (e.target.closest('#btn-cancel-target')) {
+      state.inputTarget = 'closed';
+      state.pickerNotice = '';
+      state.pendingChiOptions = null;
+      renderManualPicker();
+      return;
+    }
+    const optBtn = e.target.closest('button[data-chi-opt-idx]');
+    if (!optBtn) return;
+    const opt = state.pendingChiOptions?.candidates?.[Number(optBtn.dataset.chiOptIdx)];
+    if (opt) commitMeld('chi', opt.tiles);
   });
 
   // Tile picker
@@ -2124,6 +2210,7 @@ function bindEvents() {
     state.melds = [];
     state.closedTiles = parsed.tiles.slice(0, 14);
     state.winTileIndex = state.closedTiles.length - 1;
+    state.pendingChiOptions = null;
     state.mpszError = '';
     state.mpszOk = `${state.closedTiles.length}枚を反映しました`;
     renderAll();

@@ -210,6 +210,66 @@ export function tileShortLabel(id, isRed = false) {
 }
 
 /**
+ * チー候補（通常／赤ドラ5を含む順子バリエーション）を生成
+ */
+export function buildChiCandidates(id, isRed = false, handCounts = null, redUsedMap = null) {
+  if (typeof id !== 'number' || id < 0 || id >= 27) {
+    return { candidates: [], error: '字牌ではチーできません' };
+  }
+  const suitBase = Math.floor(id / 9) * 9;
+  const fiveId = suitBase + 4;
+  const suitName = { m: '萬', p: '筒', s: '索' }[tileSuit(id)];
+  const redAlreadyUsed = Boolean(redUsedMap?.[fiveId]);
+
+  const canBuildSeq = (startRank) => {
+    if (startRank < 1 || startRank > 7) return false;
+    const seqIds = [suitBase + startRank - 1, suitBase + startRank, suitBase + startRank + 1];
+    return seqIds.every((sid) => (handCounts?.[sid] || 0) < 4);
+  };
+
+  const makeCandidate = (startRank, useRed) => {
+    const seqIds = [suitBase + startRank - 1, suitBase + startRank, suitBase + startRank + 1];
+    const hasRed = Boolean(useRed && seqIds.includes(fiveId));
+    const tiles = seqIds.map((sid) => ({ id: sid, isRed: hasRed && sid === fiveId }));
+    const label =
+      seqIds.map((sid) => (hasRed && sid === fiveId ? '赤5' : String(tileRank(sid)))).join('・') +
+      suitName;
+    return {
+      startRank,
+      tiles,
+      hasRed,
+      label,
+      badge: hasRed ? '赤ドラ' : '通常',
+    };
+  };
+
+  if (isRed && tileRank(id) === 5) {
+    if (redAlreadyUsed) {
+      return { candidates: [], error: `${tileToJapanese(fiveId, true)}はすでに使用されています` };
+    }
+    const candidates = [3, 4, 5]
+      .filter((sr) => canBuildSeq(sr))
+      .map((sr) => makeCandidate(sr, true));
+    if (candidates.length === 0) {
+      return { candidates: [], error: 'この順子に必要な牌の残りが足りません' };
+    }
+    return { candidates, error: null };
+  }
+
+  let startRank = tileRank(id);
+  if (startRank > 7) startRank = 7;
+  if (!canBuildSeq(startRank)) {
+    return { candidates: [], error: 'この順子に必要な牌の残りが足りません' };
+  }
+  const candidates = [makeCandidate(startRank, false)];
+  const seqIds = [suitBase + startRank - 1, suitBase + startRank, suitBase + startRank + 1];
+  if (seqIds.includes(fiveId) && !redAlreadyUsed) {
+    candidates.push(makeCandidate(startRank, true));
+  }
+  return { candidates, error: null };
+}
+
+/**
  * ドラ表示牌IDから実際のドラ牌IDを返す（循環対応）
  */
 export function nextDoraTile(indicatorId) {

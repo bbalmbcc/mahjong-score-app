@@ -423,6 +423,34 @@ p, li {
   line-height: 1.3;
 }
 
+.meld-red-btn {
+  border: 1px solid rgba(255, 255, 255, 0.34);
+  background: rgba(255, 255, 255, 0.1);
+  color: #f2f7f4;
+  border-radius: 3px;
+  padding: 0 0.32rem;
+  font-size: 0.66rem;
+  font-weight: 700;
+  min-block-size: 20px;
+  line-height: 1.3;
+  cursor: pointer;
+}
+
+.meld-red-btn:hover {
+  background: rgba(255, 255, 255, 0.22);
+}
+
+.meld-red-btn.is-active {
+  background: #dc2626;
+  border-color: #fca5a5;
+  color: #ffffff;
+}
+
+.meld-red-btn:focus-visible {
+  outline: 2px solid #fbbf24;
+  outline-offset: 1px;
+}
+
 .hand-empty-hint {
   font-size: 0.84rem;
   color: rgba(242, 247, 244, 0.78);
@@ -572,6 +600,95 @@ p, li {
   background: color-mix(in srgb, var(--primary) 10%, var(--card));
   border: 1px solid color-mix(in srgb, var(--primary) 28%, var(--border));
   font-size: 0.78rem;
+}
+
+.meld-builder-banner.has-chi-choices {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.5rem;
+}
+
+.meld-banner-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.45rem;
+}
+
+.chi-options-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+
+.chi-option-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.35rem 0.6rem;
+  min-height: 44px;
+  border-radius: 0.5rem;
+  border: 1px solid var(--border);
+  background: var(--background);
+  color: var(--foreground);
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: border-color 0.12s ease, background-color 0.12s ease, transform 0.1s ease;
+}
+
+.chi-option-btn:hover {
+  border-color: var(--primary);
+  background: color-mix(in srgb, var(--primary) 6%, var(--background));
+}
+
+.chi-option-btn:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.chi-option-btn.is-red-opt {
+  border-color: color-mix(in srgb, #dc2626 48%, var(--border));
+  background: color-mix(in srgb, #dc2626 5%, var(--background));
+}
+
+.chi-option-btn.is-red-opt:hover {
+  border-color: #dc2626;
+  background: color-mix(in srgb, #dc2626 10%, var(--background));
+}
+
+.chi-opt-tiles {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.chi-opt-tile {
+  display: block;
+  width: 26px;
+  height: 36px;
+}
+
+.chi-opt-label {
+  white-space: nowrap;
+}
+
+.chi-opt-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.1rem 0.38rem;
+  border-radius: 999px;
+  font-size: 0.66rem;
+  font-weight: 700;
+  background: color-mix(in srgb, var(--muted-foreground) 16%, transparent);
+  color: var(--muted-foreground);
+  white-space: nowrap;
+}
+
+.chi-option-btn.is-red-opt .chi-opt-badge {
+  background: #dc2626;
+  color: #ffffff;
 }
 
 /* Visual 37-Tile Picker */

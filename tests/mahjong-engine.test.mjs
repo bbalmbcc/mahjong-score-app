@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   YAKU_CATALOG,
+  buildChiCandidates,
   calculateScore,
   calculateScoreFromYaku,
   findTenpaiWaits,
@@ -1073,4 +1074,94 @@ test('glossary: formatFuLabelWithReadings escapes HTML and wraps Mahjong terms i
   assert.ok(formatted.includes('&lt;script&gt;'));
   const nestedCheck = formatFuLabelWithReadings('嵌張待ち');
   assert.equal(nestedCheck, '<ruby>嵌張待ち<rt>カンチャンまち</rt></ruby>');
+});
+
+test('buildChiCandidates: 5を含む順子は通常と赤ドラの両候補を返し、赤5直接指定は3通り返す', () => {
+  const emptyCounts = new Array(34).fill(0);
+  const noReds = { 4: false, 13: false, 22: false };
+
+  // 3索 (id=20) -> 3・4・5索 (通常) と 3・4・赤5索 (赤ドラ)
+  const s3 = buildChiCandidates(20, false, emptyCounts, noReds);
+  assert.equal(s3.error, null);
+  assert.deepEqual(
+    s3.candidates.map((c) => c.label),
+    ['3・4・5索', '3・4・赤5索']
+  );
+  assert.equal(s3.candidates[0].hasRed, false);
+  assert.equal(s3.candidates[1].hasRed, true);
+  assert.equal(s3.candidates[1].tiles[2].id, 22);
+  assert.equal(s3.candidates[1].tiles[2].isRed, true);
+
+  // 4筒 (id=12) -> 4・5・6筒 / 4・赤5・6筒
+  const p4 = buildChiCandidates(12, false, emptyCounts, noReds);
+  assert.deepEqual(
+    p4.candidates.map((c) => c.label),
+    ['4・5・6筒', '4・赤5・6筒']
+  );
+
+  // 5萬 (id=4) -> 5・6・7萬 / 赤5・6・7萬
+  const m5 = buildChiCandidates(4, false, emptyCounts, noReds);
+  assert.deepEqual(
+    m5.candidates.map((c) => c.label),
+    ['5・6・7萬', '赤5・6・7萬']
+  );
+
+  // 赤5索 (id=22, isRed=true) -> 3・4・赤5索 / 4・赤5・6索 / 赤5・6・7索
+  const r5s = buildChiCandidates(22, true, emptyCounts, noReds);
+  assert.equal(r5s.error, null);
+  assert.deepEqual(
+    r5s.candidates.map((c) => c.label),
+    ['3・4・赤5索', '4・赤5・6索', '赤5・6・7索']
+  );
+
+  // 5を含まない順子 (1索, 8索) -> 1候補のみ
+  const s1 = buildChiCandidates(18, false, emptyCounts, noReds);
+  assert.deepEqual(
+    s1.candidates.map((c) => c.label),
+    ['1・2・3索']
+  );
+  const s8 = buildChiCandidates(25, false, emptyCounts, noReds);
+  assert.deepEqual(
+    s8.candidates.map((c) => c.label),
+    ['7・8・9索']
+  );
+
+  // すでに赤5索が使用済みの場合
+  const redUsed = { 4: false, 13: false, 22: true };
+  const s3NoRed = buildChiCandidates(20, false, emptyCounts, redUsed);
+  assert.deepEqual(
+    s3NoRed.candidates.map((c) => c.label),
+    ['3・4・5索']
+  );
+  const r5sErr = buildChiCandidates(22, true, emptyCounts, redUsed);
+  assert.equal(r5sErr.candidates.length, 0);
+  assert.ok(r5sErr.error);
+
+  // 字牌と残り枚数不足
+  const honorErr = buildChiCandidates(27, false, emptyCounts, noReds);
+  assert.ok(honorErr.error);
+  const fullFourCounts = new Array(34).fill(0);
+  fullFourCounts[19] = 4; // 2索が0枚 -> 345はOK、123はNG
+  fullFourCounts[21] = 4; // 4索が0枚 -> 345と456はNG、567のみOK
+  const filtered = buildChiCandidates(22, true, fullFourCounts, noReds);
+  assert.deepEqual(
+    filtered.candidates.map((c) => c.label),
+    ['赤5・6・7索']
+  );
+});
+
+test('calculateScore: 赤5索を含むチー(340s)で断幺九＋赤ドラの2翻2000点', () => {
+  const res = hand('234m456p678p55m', {
+    winTileIndex: 10,
+    melds: [meld('chi', '340s')],
+    isDealer: false,
+    isTsumo: false,
+  });
+  assert.equal(res.status, 'ok');
+  assert.equal(res.totalHan, 2);
+  assert.equal(res.fu, 30);
+  assert.equal(res.doraBreakdown.redDoraCount, 1);
+  assert.equal(res.payment.ron, 2000);
+  assert.ok(res.yakuList.some((y) => y.name === '断幺九'));
+  assert.ok(res.yakuList.some((y) => y.name === '赤ドラ' && y.han === 1));
 });
